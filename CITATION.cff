@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use this code or its results, please cite it as below."
+title: "Cointegration Breakdown in Pairs Trading"
+abstract: >-
+  A 600-pair study of US equity pairs (2007-2026) measuring how often cointegration
+  holds, how often 2-sigma divergences converge, and whether cointegration breakdowns
+  can be predicted out-of-sample.
+authors:
+  - family-names: Gupta
+    given-names: Kartik
+    affiliation: University of Waterloo
+version: 1.1.0
+date-released: 2026-10-22
+license: MIT
+repository-code: "https://github.com/kartikgupta-code/cointegration-breakdown"
+keywords:
+  - pairs trading
+  - cointegration
+  - statistical arbitrage
+  - backtesting
