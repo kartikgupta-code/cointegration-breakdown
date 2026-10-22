@@ -13,7 +13,7 @@ def _signals_and_prices(**kw):
     return np.exp(ly), np.exp(lx), sig
 
 
-def test_trades_on_healthy_pair_mostly_reunite():
+def test_trades_on_cointegrated_pair_mostly_converge():
     py, px, sig = _signals_and_prices(seed=5)
     trades = bt.simulate_pair(py, px, sig, bt.StrategyConfig(max_pval=None, cost_bps=0, borrow_rate=0))
     outcomes = pd.Series([t["outcome"] for t in trades])
