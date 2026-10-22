@@ -210,6 +210,22 @@ def main() -> None:
             "direction": int(e["direction"]), "ret": r(e["net_return"], 4), "days": int(e["days_held"]),
             "risk_entry": r(e["risk"], 3), "pval_entry": r(sig.loc[e["signal_date"], "pval"], 3),
         })
+    # --- Walk-forward ------------------------------------------------------------------
+    wf_auc = pd.read_csv(TABLES / "06_walk_forward_auc.csv", index_col=0)
+    wf_res = pd.read_csv(TABLES / "06_walk_forward_results.csv", index_col=[0, 1])
+    wf_flip = pd.read_csv(TABLES / "06_walk_forward_coin_flip.csv", index_col=[0, 1])
+    out["wf"] = {
+        "auc": [{"year": int(y), "wf": r(row["AUC, walk-forward"], 3), "static": r(row["AUC, single split"], 3),
+                 "n_train": int(row["training events"]), "n_test": int(row["test events"])}
+                for y, row in wf_auc.iterrows()],
+        "years_above": int((wf_auc["AUC, walk-forward"] > 0.5).sum()), "n_years": len(wf_auc),
+        "sharpe": {f"{s}|{p}": r(wf_res.loc[(p, s), "sharpe"], 2) for p, s in wf_res.index},
+        "dd": {s: r(wf_res.loc[("2017–2026", s), "max_drawdown"], 3) for s in wf_res.loc["2017–2026"].index},
+        "p_full": r(wf_flip.loc[("C · Walk-forward filter", "2012–2026"), "p-value"], 3),
+        "c_wf_test": r(wf_res.loc[("2017–2026", "C · Walk-forward filter"), "sharpe"], 2),
+        "c_static_test": r(wf_res.loc[("2017–2026", "C · Single-split filter"), "sharpe"], 2),
+        "p_test": r(wf_flip.loc[("C · Walk-forward filter", "2017–2026"), "p-value"], 3),
+    }
     out["cutoff"] = r(cutoff, 3)
     out["meta"] = {"start": prices.index[0].strftime("%Y-%m-%d"), "end": prices.index[-1].strftime("%Y-%m-%d"),
                    "n_pairs": len(pairs), "n_stocks": prices.shape[1] - 1}

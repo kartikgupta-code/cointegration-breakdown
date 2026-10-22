@@ -41,7 +41,7 @@ and $t_{1/2} = \infty$ for $b \ge 0$.
 
 $$\Delta \hat\varepsilon_t = \gamma\, \hat\varepsilon_{t-1} + \phi_1 \Delta\hat\varepsilon_{t-1} + e_t.$$
 
-The test statistic is the t-ratio of $\gamma$; p-values use MacKinnon (2010) response surfaces for two variables with a constant. H₀: no cointegration.
+The test statistic is the t-ratio of $\gamma$; p-values use the MacKinnon (1994) response surfaces for two variables with a constant; critical values follow MacKinnon (2010). H₀: no cointegration.
 
 **Rolling implementation.** Tests are re-estimated every 5 trading days on trailing 252-day and 126-day windows. All windows for a pair are solved simultaneously with batched normal equations. The implementation reproduces `statsmodels.tsa.stattools.coint(..., maxlag=1, autolag=None)` to $10^{-8}$ relative tolerance (`tests/test_cointegration.py`).
 
@@ -97,6 +97,8 @@ Features are measured on the signal date from trailing data only:
 
 **Evaluation.** Univariate and model AUC (Mann-Whitney form) are reported separately for 2008–2016 and 2017–2026.
 
+**Walk-forward (`walk_forward_models`, notebook 06).** For each year $Y \in \{2012, \dots, 2026\}$ the model and cutoff are refitted on all events with exit date before 1 January $Y$ (an expanding window from 2008). Purging on the exit date ensures that no training label depends on prices from year $Y$ onward; the single split above trains on events *signalled* by December 2016, of which 266 (1.1%) resolve in 2017. Entries in year $Y$ are filtered with year $Y$'s model only.
+
 ## 7. Performance metrics (`pairs/metrics.py`)
 
 Sharpe ratio $= \sqrt{252}\,\bar r / \hat\sigma_r$ on daily portfolio returns with a zero risk-free rate. CAGR is computed from the compounded equity curve. Max drawdown is the largest decline from a running peak. Trade-level t-statistics use the cross-sectional standard error and ignore overlap between trades, so they are optimistic.
@@ -116,7 +118,7 @@ Sharpe ratio $= \sqrt{252}\,\bar r / \hat\sigma_r$ on daily portfolio returns wi
 ## 9. Limitations
 
 - **Survivorship bias.** Delisted firms are absent; breakdown rates are likely understated.
-- **Single split.** One train/test split. No walk-forward re-estimation of the model.
+- **Fixed design.** Walk-forward refitting re-estimates weights and cutoffs, but the feature set and trading thresholds were chosen once, with the full sample visible during development.
 - **Multiple testing.** Four strategies were tested in the randomization test; p = 0.023 does not clear a Bonferroni threshold of 0.0125. Twenty specifications were evaluated in total (all reported in notebook 03).
 - **Execution.** Daily closes only; costs are a flat 5 bps per side and 1% borrow, which understates costs for hard-to-borrow names.
 - **Capacity.** The 20-slot portfolio holds roughly one in ten candidate trades, so portfolio statistics are noisier than trade-level statistics.
@@ -124,6 +126,7 @@ Sharpe ratio $= \sqrt{252}\,\bar r / \hat\sigma_r$ on daily portfolio returns wi
 ## References
 
 - Engle, R. F., and Granger, C. W. J. (1987). Co-integration and error correction: representation, estimation, and testing. *Econometrica* 55(2), 251–276.
+- MacKinnon, J. G. (1994). Approximate asymptotic distribution functions for unit-root and cointegration tests. *Journal of Business & Economic Statistics* 12(2), 167–176.
 - MacKinnon, J. G. (2010). Critical values for cointegration tests. Queen's Economics Department Working Paper No. 1227.
 - Gatev, E., Goetzmann, W. N., and Rouwenhorst, K. G. (2006). Pairs trading: performance of a relative-value arbitrage rule. *Review of Financial Studies* 19(3), 797–827.
 - Do, B., and Faff, R. (2010). Does simple pairs trading still work? *Financial Analysts Journal* 66(4), 83–95.

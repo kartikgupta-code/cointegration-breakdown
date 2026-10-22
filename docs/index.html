@@ -392,9 +392,31 @@ footer { padding-block: 56px 48px; font: 400 13px/1.6 var(--mono); color: var(--
   </figure>
 </section>
 
+<section class="chapter" id="walkforward">
+  <div class="prose chap-head">
+    <div class="eyebrow">Section 9 · Walk-forward</div>
+    <h2>Does the model survive annual refitting?</h2>
+  </div>
+  <div class="prose">
+    <p>The results above use one split: fit on 2008–2016, test on 2017–2026. Here the model and its cutoff are <strong>refitted every January from 2012</strong>, each time on events that had already <em>exited</em> before that date, so no training label depends on prices from the year being traded. Each year is then traded only with its own model.</p>
+  </div>
+  <figure>
+    <h3>Breakdown model AUC by year</h3>
+    <div class="legend"><span><i class="sq" style="background:var(--a)"></i>Walk-forward (refitted each January)</span><span><i class="sq" style="background:var(--muted)"></i>Single split (fitted on 2008–2016)</span></div>
+    <div class="chart-box" id="c-wf"></div>
+    <figcaption>Every walk-forward bar is scored with a model that had not seen that year's outcomes. AUC above 0.5 in <span data-v="wf.years_above|int"></span> of <span data-v="wf.n_years|int"></span> years.</figcaption>
+  </figure>
+  <figure>
+    <h3>Sharpe ratio, net of costs</h3>
+    <div class="scroll-x"><table id="t-wf"></table></div>
+    <figcaption>*In-sample for the single-split model. Strategy C with the walk-forward filter beats <span data-v="wf.p_full|beat"></span> of sign-randomized runs over 2012–2026 (p = <span data-v="wf.p_full|num3"></span>) and <span data-v="wf.p_test|beat"></span> over 2017–2026 (p = <span data-v="wf.p_test|num3"></span>).</figcaption>
+  </figure>
+  <p class="note prose">The edge is smaller than under the single split (Sharpe <span data-v="wf.c_wf_test|num2"></span> vs <span data-v="wf.c_static_test|num2"></span>), but it remains positive, with a shallower drawdown, when the filter never sees the data it trades on.</p>
+</section>
+
 <section class="chapter" id="cases">
   <div class="prose chap-head">
-    <div class="eyebrow">Section 9 · Case studies</div>
+    <div class="eyebrow">Section 10 · Case studies</div>
     <h2>Four breakdowns and the model's ex-ante risk</h2>
   </div>
   <div class="tabs" role="tablist" id="case-tabs" aria-label="Case studies"></div>
@@ -410,7 +432,7 @@ footer { padding-block: 56px 48px; font: 400 13px/1.6 var(--mono); color: var(--
 
 <section class="chapter" id="conclusions">
   <div class="prose chap-head">
-    <div class="eyebrow">Section 10 · Conclusions</div>
+    <div class="eyebrow">Section 11 · Conclusions</div>
     <h2>Findings</h2>
   </div>
   <div class="prose">
@@ -431,7 +453,7 @@ footer { padding-block: 56px 48px; font: 400 13px/1.6 var(--mono); color: var(--
         <li>Costs: 5 bps per side plus 1% a year borrow on the short leg. 20 equal capital slots; ties broken by largest |z|.</li>
         <li>Breakdown model: logistic regression on 12 standardized, winsorized features; cutoff = in-sample median predicted probability.</li>
         <li>Survivorship bias: only currently listed companies are included (BK and CTRA lacked data and were replaced), so breakdown rates are likely understated.</li>
-        <li>Single train/test split; no walk-forward re-estimation. Portfolio results take about 1 in 10 candidate trades and are noisy.</li>
+        <li>Walk-forward refits re-estimate model weights and cutoffs annually; the feature set and trading thresholds were fixed during development. Portfolio results take about 1 in 10 candidate trades and are noisy.</li>
       </ul>
     </details>
   </div>
@@ -452,7 +474,7 @@ const P = d3.utcParse("%Y-%m-%d");
 const F = {
   int: v => d3.format(",")(Math.round(v)), pct0: d3.format(".0%"), pct1: d3.format(".1%"),
   num2: d3.format(".2f"), num3: d3.format(".3f"), spct2: v => (v > 0 ? "+" : v < 0 ? "−" : "") + d3.format(".2%")(Math.abs(v)),
-  grow: v => d3.format(".2f")(1 + v), text: v => v,
+  grow: v => d3.format(".2f")(1 + v), text: v => v, beat: v => d3.format(".1%")(1 - v),
 };
 const get = path => path.split(".").reduce((o, k) => o?.[k], D);
 document.querySelectorAll("[data-v]").forEach(el => {
@@ -677,6 +699,35 @@ register(document.getElementById("c-auc"), () => {
   const keys = ["SPY", "C", "D", "B", "A"];
   t.innerHTML = `<thead><tr><th>Strategy</th><th>Growth of $1</th><th>CAGR</th><th>Sharpe</th><th>Max drawdown</th></tr></thead><tbody>` +
     keys.map(k => { const s = D.stats[k]; return `<tr class="${k === "C" ? "best" : ""}"><td><span class="sw" style="background:var(${colors[k]})"></span>${names[k]}</td><td>$${(1 + s.test_total).toFixed(2)}</td><td>${F.spct2(s.test_annual).replace(/(\.\d)\d%/, "$1%")}</td><td>${s.test_sharpe.toFixed(2)}</td><td>${d3.format(".0%")(s.test_dd)}</td></tr>`; }).join("") + "</tbody>";
+})();
+
+/* walk-forward AUC by year */
+register(document.getElementById("c-wf"), () => {
+  const el = document.getElementById("c-wf"); el.replaceChildren();
+  const W = el.clientWidth, H = Math.round(Math.min(300, Math.max(220, W * 0.3))), m = { t: 24, r: 10, b: 26, l: 44 };
+  const rows = D.wf.auc;
+  const svg = d3.select(el).append("svg").attr("class", "chart").attr("viewBox", [0, 0, W, H]).attr("role", "img").attr("aria-label", "Breakdown model AUC by year, walk-forward versus single split");
+  const x = d3.scaleBand().domain(rows.map(d => d.year)).range([m.l, W - m.r]).padding(0.22);
+  const xi = d3.scaleBand().domain(["wf", "static"]).range([0, x.bandwidth()]).padding(0.08);
+  const y = d3.scaleLinear().domain([0.5, 0.66]).range([H - m.b, m.t]);
+  const x0 = x(2017) - x.step() * x.padding() / 2;
+  svg.append("rect").attr("class", "shade").attr("x", x0).attr("y", m.t).attr("width", W - m.r - x0).attr("height", H - m.t - m.b);
+  svg.append("text").attr("class", "lbl").attr("x", x0 + 6).attr("y", m.t - 8).text("single split: out-of-sample");
+  [0.5, 0.55, 0.6, 0.65].forEach(t => { svg.append("line").style("stroke", t === 0.5 ? "var(--line)" : "var(--grid)").attr("x1", m.l).attr("x2", W - m.r).attr("y1", y(t)).attr("y2", y(t)); svg.append("text").attr("x", m.l - 8).attr("y", y(t)).attr("dy", "0.32em").attr("text-anchor", "end").text(t.toFixed(2)); });
+  rows.forEach(d => {
+    [["wf", "var(--a)"], ["static", "var(--muted)"]].forEach(([k, c]) => svg.append("rect").attr("x", x(d.year) + xi(k)).attr("width", xi.bandwidth()).attr("y", y(d[k])).attr("height", Math.max(1, y(0.5) - y(d[k]))).attr("rx", 2).style("fill", c));
+    if (W > 600 || d.year % 2 === 0) svg.append("text").attr("x", x(d.year) + x.bandwidth() / 2).attr("y", H - 6).attr("text-anchor", "middle").text(W > 600 ? d.year : "’" + String(d.year).slice(2));
+    svg.append("rect").attr("class", "hit").attr("x", x(d.year) - 2).attr("width", x.bandwidth() + 4).attr("y", m.t).attr("height", H - m.t - m.b)
+      .on("pointermove", ev => showTip(`<div class="t">${d.year}</div>` + row("var(--a)", "Walk-forward AUC", d.wf.toFixed(3)) + row("var(--muted)", "Single-split AUC", d.static.toFixed(3)) + row(null, "Training events", F.int(d.n_train)) + row(null, "Events this year", F.int(d.n_test)), ev))
+      .on("pointerleave", hideTip);
+  });
+});
+(() => {
+  const S = D.wf.sharpe, periods = ["2012–2016", "2017–2026", "2012–2026"];
+  const strategies = [["C · Walk-forward filter", "best"], ["C · Single-split filter", ""], ["A · Unscreened", ""]];
+  const cell = (s, p) => { const v = S[`${s}|${p}`]; return (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(2) + (s.includes("Single") && p === "2012–2016" ? "*" : ""); };
+  document.getElementById("t-wf").innerHTML = `<thead><tr><th>Strategy</th>${periods.map(p => `<th>${p}</th>`).join("")}<th>Max drawdown 2017–2026</th></tr></thead><tbody>` +
+    strategies.map(([s, cls]) => `<tr class="${cls}"><td>${s}</td>${periods.map(p => `<td>${cell(s, p)}</td>`).join("")}<td>${d3.format(".0%")(D.wf.dd[s])}</td></tr>`).join("") + "</tbody>";
 })();
 
 /* filter gain by year */

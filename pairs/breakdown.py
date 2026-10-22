@@ -5,7 +5,9 @@ breakdown if, with the hedge frozen at entry, the spread reaches the stop-loss o
 to converge within the holding limit (see ``backtest.simulate_pair``).
 
 ``pair_signals`` computes 12 point-in-time features per pair and day. ``BreakdownModel``
-maps entry-day features to P(breakdown) with a logistic regression.
+maps entry-day features to P(breakdown) with a logistic regression. ``walk_forward_models``
+refits it annually on events resolved before each year, and ``walk_forward_filter`` turns
+the refits into an entry filter for the backtest.
 """
 from __future__ import annotations
 
@@ -195,3 +197,39 @@ class BreakdownModel:
         r = self.result_
         return pd.DataFrame({"weight": r.params, "p_value": r.pvalues,
                              "odds_per_sd": np.exp(r.params)}).drop(index="const")
+
+
+def walk_forward_models(features: pd.DataFrame, is_breakdown: pd.Series, signal_dates: pd.Series,
+                        exit_dates: pd.Series, years: list[int]) -> dict[int, tuple[BreakdownModel, float]]:
+    """Refit the breakdown model once a year on an expanding window.
+
+    The model for year Y is trained on every event whose exit date falls before 1 January Y.
+    Purging on the exit date (not the signal date) means no training label depends on prices
+    observed in year Y or later. The cutoff is the median predicted probability on that
+    year's training sample.
+
+    Returns {year: (model, cutoff)}.
+    """
+    models = {}
+    for year in years:
+        train = (exit_dates < pd.Timestamp(year, 1, 1)).to_numpy()
+        model = BreakdownModel().fit(features[train], is_breakdown[train])
+        cutoff = float(np.nanmedian(model.predict(features[train])))
+        models[year] = (model, cutoff)
+    return models
+
+
+def walk_forward_filter(models: dict[int, tuple[BreakdownModel, float]]):
+    """Entry filter for ``backtest.run_universe`` that applies each year's own model.
+
+    Days in years without a model are not tradable.
+    """
+    def allow(signals: pd.DataFrame) -> pd.Series:
+        out = pd.Series(False, index=signals.index)
+        year = signals.index.year
+        for y, (model, cutoff) in models.items():
+            rows = year == y
+            if rows.any():
+                out[rows] = model.predict_daily(signals[rows]) <= cutoff
+        return out
+    return allow
