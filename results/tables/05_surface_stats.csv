@@ -1,0 +1,6 @@
+,A · Unscreened,C · + filter
+settings tested,43.0,43.0
+"share positive, in-sample",0.7674418604651163,0.7906976744186046
+"share positive, out-of-sample",0.4418604651162791,0.7906976744186046
+"median Sharpe, out-of-sample",-0.05519282215697334,0.1764594141097438
+in- vs out-of-sample correlation,0.17964677223341866,-0.12421204821014195
