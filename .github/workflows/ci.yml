@@ -26,3 +26,5 @@ jobs:
         run: ruff check pairs tests scripts
       - name: Test
         run: pytest -q
+      - name: Benchmark (batched vs statsmodels Engle-Granger)
+        run: python scripts/benchmark_cointegration.py --days 1260

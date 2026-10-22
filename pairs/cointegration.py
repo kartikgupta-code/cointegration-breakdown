@@ -2,16 +2,18 @@
 
 ``rolling_cointegration`` evaluates the two-step Engle-Granger test (OLS residuals, then
 an ADF regression without constant and with a fixed lag order) on many windows at once
-using vectorized normal equations. P-values use MacKinnon (2010) response surfaces.
+using vectorized normal equations. P-values use MacKinnon (1994) response surfaces.
 Results match ``statsmodels.tsa.stattools.coint(..., autolag=None)`` to numerical
-precision (see ``tests/test_cointegration.py``) at roughly 1000x the speed.
+precision (see ``tests/test_cointegration.py``), about 20x faster than looping over
+``coint`` (``scripts/benchmark_cointegration.py``).
 """
 from __future__ import annotations
 
 import numpy as np
 import pandas as pd
 from numpy.lib.stride_tricks import sliding_window_view
-from statsmodels.tsa.adfvalues import mackinnonp
+from scipy.stats import norm
+from statsmodels.tsa.adfvalues import _tau_largeps, _tau_maxs, _tau_mins, _tau_smallps, _tau_stars
 from statsmodels.tsa.stattools import adfuller, coint
 
 
@@ -31,16 +33,20 @@ def engle_granger(y: pd.Series, x: pd.Series, maxlag: int | None = None) -> dict
     return {"eg_stat": stat, "pvalue": pvalue, "crit_5pct": crit[1]}
 
 
-_mackinnon_vec = np.vectorize(lambda t: mackinnonp(t, regression="c", N=2), otypes=[float])
-
-
 def eg_pvalue_from_stat(tstat: np.ndarray) -> np.ndarray:
-    """Turn Engle-Granger t-statistics into MacKinnon p-values (two-variable case)."""
-    tstat = np.asarray(tstat, float)
-    out = np.full(tstat.shape, np.nan)
-    ok = np.isfinite(tstat)
-    out[ok] = _mackinnon_vec(tstat[ok])
-    return out
+    """MacKinnon (1994) p-values for Engle-Granger t-statistics (two variables, constant).
+
+    Vectorized form of ``statsmodels.tsa.adfvalues.mackinnonp(t, regression="c", N=2)``,
+    using the same response-surface coefficients.
+    """
+    t = np.asarray(tstat, float)
+    k = 1  # N = 2 series
+    with np.errstate(invalid="ignore"):  # NaN / inf statistics are masked below
+        small = np.polyval(np.asarray(_tau_smallps["c"][k])[::-1], t)
+        large = np.polyval(np.asarray(_tau_largeps["c"][k])[::-1], t)
+    p = norm.cdf(np.where(t <= _tau_stars["c"][k], small, large))
+    p = np.where(t > _tau_maxs["c"][k], 1.0, np.where(t < _tau_mins["c"][k], 0.0, p))
+    return np.where(np.isfinite(t), p, np.nan)
 
 
 def _batched_eg(Y: np.ndarray, X: np.ndarray, lags: int) -> dict[str, np.ndarray]:
