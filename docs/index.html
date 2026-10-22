@@ -1,0 +1,968 @@
+<title>Cointegration Breakdown</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one long-form reading column (~680px) with charts breaking out wider (~1040px).
+   Identity: the two legs of a pair always use the same two colors (cobalt and coral).
+   Outcomes use green/red, always with a text label beside them. */
+:root {
+  --bg: #f4f6fa; --surface: #ffffff; --ink: #121520; --ink-2: #474e62; --muted: #7c8397;
+  --grid: #e2e6ee; --line: #c7cdda; --shade: #dce8fb; --band: #fdeee6;
+  --a: #2a78d6; --b: #eb6834; --c3: #1baf7a; --c4: #eda100; --violet: #6250d6;
+  --good: #0f8a0f; --bad: #d03b3b; --amber: #c98500; --floor: #e6eaf2; --peak: #0d366b;
+  --display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --body: "Newsreader", Georgia, "Times New Roman", serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --radius: 14px;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0e1117; --surface: #161a23; --ink: #eceef4; --ink-2: #b6bccc; --muted: #7d8497;
+  --grid: #242a36; --line: #353c4c; --shade: #1a2a44; --band: #33231c;
+  --a: #4a92ea; --b: #f07a4a; --c3: #22b884; --c4: #e0a419; --violet: #9085e9;
+  --good: #2fbf3a; --bad: #e66767; --amber: #e0a419; --floor: #1b2a45; --peak: #eef5fe; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #0e1117; --surface: #161a23; --ink: #eceef4; --ink-2: #b6bccc; --muted: #7d8497;
+  --grid: #242a36; --line: #353c4c; --shade: #1a2a44; --band: #33231c;
+  --a: #4a92ea; --b: #f07a4a; --c3: #22b884; --c4: #e0a419; --violet: #9085e9;
+  --good: #2fbf3a; --bad: #e66767; --amber: #e0a419; --floor: #1b2a45; --peak: #eef5fe; color-scheme: dark; }
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font: 400 19px/1.6 var(--body); margin: 0;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.wrap { max-width: 1040px; margin: 0 auto; }
+.prose { max-width: 680px; margin: 0 auto; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; letter-spacing: -0.02em; }
+h1 { font-size: clamp(40px, 7vw, 76px); line-height: 0.98; font-weight: 750; }
+h2 { font-size: clamp(30px, 4.4vw, 46px); line-height: 1.05; font-weight: 700; }
+h3 { font-size: 21px; line-height: 1.25; font-weight: 650; letter-spacing: -0.01em; }
+p { margin: 0; }
+.prose > * + * { margin-top: 1em; }
+.eyebrow { font: 500 12px/1.4 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.a { color: var(--a); font-weight: 600; } .b { color: var(--b); font-weight: 600; }
+strong { font-weight: 600; }
+
+/* Hero */
+header.hero { padding-block: 64px 32px; display: grid; gap: 28px; }
+.dek { font-size: clamp(20px, 2.4vw, 24px); line-height: 1.45; color: var(--ink-2); max-width: 720px; }
+.byline { font: 400 14px/1.5 var(--mono); color: var(--muted); }
+.hero-chart { background: var(--surface); border-radius: var(--radius); padding: 18px 18px 8px; box-shadow: 0 1px 0 var(--grid), 0 12px 40px -24px rgba(20,30,60,.25); }
+.short { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.short div { border-top: 2px solid var(--ink); padding-top: 12px; display: grid; gap: 6px; align-content: start; }
+.short b { font: 700 clamp(30px, 4vw, 40px)/1 var(--display); letter-spacing: -0.02em; }
+.short span { font-size: 16px; line-height: 1.45; color: var(--ink-2); }
+@media (max-width: 720px) { .short { grid-template-columns: 1fr; } }
+
+/* Chapters */
+section.chapter { padding-block: 72px 8px; display: grid; gap: 28px; }
+.chap-head { display: grid; gap: 10px; }
+figure { margin: 0; background: var(--surface); border-radius: var(--radius); padding: 22px 22px 16px; display: grid; gap: 10px; min-width: 0; }
+figure .sub { font: 400 15px/1.45 var(--body); color: var(--ink-2); }
+figcaption { font: 400 12.5px/1.5 var(--mono); color: var(--muted); border-top: 1px solid var(--grid); padding-top: 10px; }
+.chart-box { width: 100%; min-width: 0; position: relative; }
+svg.chart { display: block; width: 100%; height: auto; overflow: visible; }
+svg text { font-family: var(--mono); font-size: 11px; fill: var(--muted); }
+svg .lbl { fill: var(--ink-2); font-size: 12px; }
+svg .lbl-strong { fill: var(--ink); font-size: 12.5px; font-weight: 500; }
+svg .grid line { stroke: var(--grid); }
+svg .zero { stroke: var(--line); }
+svg .ref { stroke: var(--ink-2); stroke-dasharray: 4 4; stroke-width: 1; }
+svg .ref-bad { stroke: var(--bad); stroke-dasharray: 2 3; stroke-width: 1.5; }
+svg .shade { fill: var(--shade); }
+svg .band { fill: var(--band); }
+svg .focus line { stroke: var(--ink-2); stroke-width: 1; }
+svg .hit { fill: transparent; touch-action: pan-y; cursor: crosshair; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font: 400 13px/1.4 var(--mono); color: var(--ink-2); }
+.legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 7px; }
+.legend i.sq { height: 12px; width: 12px; border-radius: 3px; }
+
+.cards3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.card { background: var(--surface); border-radius: var(--radius); padding: 18px; display: grid; gap: 6px; align-content: start; }
+.card .term { font: 700 19px/1.2 var(--display); }
+.card p { font-size: 16px; line-height: 1.5; color: var(--ink-2); }
+@media (max-width: 760px) { .cards3 { grid-template-columns: 1fr; } }
+
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.stats div { display: grid; gap: 4px; align-content: start; }
+.stats b { font: 700 28px/1.05 var(--display); letter-spacing: -0.02em; }
+.stats span { font-size: 14.5px; line-height: 1.4; color: var(--ink-2); }
+@media (max-width: 760px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+blockquote { margin: 0; padding: 4px 0 4px 18px; border-left: 3px solid var(--a); font-style: italic; color: var(--ink-2); }
+
+/* Waffles */
+.waffles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
+.waffle { display: grid; gap: 10px; align-content: start; }
+.waffle h4 { margin: 0; font: 600 15px/1.3 var(--display); }
+.waffle .big { font: 700 34px/1 var(--display); letter-spacing: -0.02em; }
+.waffle .big small { font: 400 14px/1.3 var(--body); color: var(--ink-2); letter-spacing: 0; }
+.wgrid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; max-width: 260px; }
+.wgrid span { aspect-ratio: 1; border-radius: 3px; }
+.w-converged { background: var(--good); } .w-stop { background: var(--bad); } .w-time { background: var(--amber); }
+@media (max-width: 760px) { .waffles { grid-template-columns: 1fr; } }
+
+/* Bar rows */
+.bars { display: grid; gap: 10px; }
+.bar-row { display: grid; grid-template-columns: minmax(96px, 150px) minmax(0, 1fr) 52px; gap: 12px; align-items: center; font: 400 13px/1.3 var(--mono); color: var(--ink-2); }
+.bar-track { height: 22px; background: var(--grid); border-radius: 4px; overflow: hidden; }
+.bar-fill { height: 100%; border-radius: 4px; background: var(--a); }
+.bar-row .v { text-align: right; color: var(--ink); font-variant-numeric: tabular-nums; }
+
+/* Compare cards */
+.compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.compare > div { border-radius: var(--radius); padding: 20px; display: grid; gap: 8px; background: var(--surface); border-top: 4px solid var(--good); }
+.compare > div.risky { border-top-color: var(--bad); }
+.compare .k { font: 500 12px/1.3 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.compare .big { font: 700 40px/1 var(--display); letter-spacing: -0.02em; }
+.compare p { font-size: 15.5px; line-height: 1.45; color: var(--ink-2); }
+@media (max-width: 640px) { .compare { grid-template-columns: 1fr; } }
+
+/* Buttons, tabs */
+.seg { display: inline-flex; flex-wrap: wrap; gap: 6px; background: var(--bg); padding: 4px; border-radius: 999px; justify-self: start; }
+.seg button { font: 500 13px/1 var(--mono); border: 0; background: transparent; color: var(--ink-2); padding: 9px 14px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-selected="true"] { background: var(--ink); color: var(--bg); }
+.seg button:focus-visible, .tabs button:focus-visible { outline: 2px solid var(--a); outline-offset: 2px; }
+.tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.tabs button { text-align: left; border: 1px solid var(--grid); background: var(--surface); color: var(--ink); border-radius: 12px; padding: 12px 14px; cursor: pointer; display: grid; gap: 4px; font: inherit; }
+.tabs button b { font: 650 15px/1.2 var(--display); }
+.tabs button span { font: 400 12px/1.3 var(--mono); color: var(--muted); }
+.tabs button[aria-selected="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+@media (max-width: 760px) { .tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.badges { display: flex; flex-wrap: wrap; gap: 8px; }
+.badge { font: 500 12.5px/1 var(--mono); padding: 7px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--ink-2); }
+.badge.caught { border-color: var(--good); color: var(--good); }
+.badge.missed { border-color: var(--bad); color: var(--bad); }
+
+table { width: 100%; border-collapse: collapse; font: 400 13.5px/1.4 var(--mono); font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 9px 8px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; white-space: normal; }
+th { font-weight: 500; color: var(--muted); font-size: 12px; }
+tr.best td { color: var(--ink); font-weight: 500; }
+.scroll-x { overflow-x: auto; }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 8px; vertical-align: 0; }
+
+.note { font-size: 16px; line-height: 1.5; color: var(--ink-2); background: var(--surface); border-radius: var(--radius); padding: 16px 18px; border-left: 4px solid var(--c4); }
+ul.learned { padding-left: 1.1em; margin: 0; display: grid; gap: 10px; }
+details { background: var(--surface); border-radius: var(--radius); padding: 14px 18px; }
+details summary { cursor: pointer; font: 600 16px/1.4 var(--display); }
+details ul { font-size: 16px; color: var(--ink-2); margin: 10px 0 0; padding-left: 1.1em; display: grid; gap: 6px; }
+footer { padding-block: 56px 48px; font: 400 13px/1.6 var(--mono); color: var(--muted); }
+
+#tip { position: fixed; z-index: 20; pointer-events: none; background: var(--ink); color: var(--bg); border-radius: 10px; padding: 9px 11px; font: 400 12.5px/1.45 var(--mono); max-width: 280px; box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+#tip .t { font-weight: 500; margin-bottom: 3px; }
+#tip .row { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+#tip .row span:first-child { display: inline-flex; align-items: center; gap: 6px; }
+#tip i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+@media (prefers-reduced-motion: no-preference) { .bar-fill { transition: width .6s ease; } }
+.plot3d { width: 100%; height: clamp(360px, 56vw, 560px); min-width: 0; touch-action: none; }
+.plot3d.tall { height: clamp(380px, 60vw, 620px); }
+.plot-fallback { display: grid; place-items: center; color: var(--muted); font: 400 13px/1.5 var(--mono); }
+.coins { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
+.coins h4 { margin: 0 0 4px; font: 600 14px/1.3 var(--display); }
+@media (max-width: 860px) { .coins { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .coins { grid-template-columns: 1fr; } }
+.hint { font: 400 12px/1.4 var(--mono); color: var(--muted); }
+</style>
+
+<div id="tip" hidden></div>
+
+<header class="hero wrap">
+  <div class="eyebrow">Research summary · Kartik Gupta · University of Waterloo, Mathematics</div>
+  <h1>Cointegration breakdown in pairs trading</h1>
+  <p class="dek">A study of <span data-v="meta.n_pairs|int"></span> within-sector US equity pairs, 2007–2026: how often cointegration actually holds, how often 2σ divergences converge, and whether breakdowns can be predicted out-of-sample.</p>
+  <figure class="hero-chart">
+    <h3>Coca-Cola (<span class="a">KO</span>) and PepsiCo (<span class="b">PEP</span>): growth of $1, total return</h3>
+    <p class="sub">Daily adjusted closes, dividends reinvested. Hover for values.</p>
+    <div class="chart-box" id="c-growth"></div>
+  </figure>
+  <div class="short">
+    <div><b><span data-v="outcomes.real_test.converged|pct1"></span></b><span>convergence rate after a 2σ divergence, out-of-sample. Independent random walks under the same rules: <span data-v="outcomes.random.converged|pct1"></span>.</span></div>
+    <div><b><span data-v="model.worst100_flagged|pct0"></span></b><span>of the 100 worst out-of-sample trades flagged ex ante by the breakdown model (base flag rate <span data-v="model.all_flagged|pct0"></span>).</span></div>
+    <div><b><span data-v="stats.C.test_sharpe|num2"></span> vs <span data-v="stats.SPY.test_sharpe|num2"></span></b><span>Sharpe ratio, best pairs strategy vs SPY buy-and-hold, 2017–2026 out-of-sample, net of costs.</span></div>
+  </div>
+</header>
+
+<main class="wrap">
+
+<section class="chapter" id="setup">
+  <div class="prose chap-head">
+    <div class="eyebrow">Section 1 · Setup</div>
+    <h2>The spread and its z-score</h2>
+  </div>
+  <div class="prose">
+    <p>Pairs trading is a market-neutral relative-value strategy. When two historically related stocks diverge, it goes <strong>long the underperformer and short the outperformer</strong>, and profits if the spread mean-reverts. The market's overall direction largely cancels out.</p>
+  </div>
+  <div class="cards3">
+    <div class="card"><div class="term">Spread</div><p>s<sub>t</sub> = log P<sup>PEP</sup> − α − β·log P<sup>KO</sup>. The hedge ratio β comes from an OLS regression over a rolling 252-day window.</p></div>
+    <div class="card"><div class="term">Z-score</div><p>z = s / σ<sub>s</sub>, using the same window. Rules: enter at |z| ≥ 2, exit at z = 0, stop-loss at |z| = 4, time stop after 126 trading days.</p></div>
+    <div class="card"><div class="term">Cointegration</div><p>Two non-stationary I(1) price series whose linear combination (the spread) is stationary, I(0). Tested with Engle-Granger: OLS residuals plus an ADF test, with MacKinnon p-values.</p></div>
+  </div>
+  <figure>
+    <h3>PEP/KO spread z-score, rolling 252-day estimation</h3>
+    <p class="sub">Shaded regions: |z| ≥ 2 (entry zone). Red dashed lines: stop-loss at |z| = 4.</p>
+    <div class="chart-box" id="c-z"></div>
+    <figcaption>|z| exceeds 2 on <span data-v="kopep.share_beyond_2|pct1"></span> of days, against 4.6% under a normal distribution. The spread has fat tails and an unstable mean.</figcaption>
+  </figure>
+</section>
+
+<section class="chapter" id="coint">
+  <div class="prose chap-head">
+    <div class="eyebrow">Section 2 · Cointegration</div>
+    <h2>Rolling Engle-Granger test, KO/PEP</h2>
+  </div>
+  <div class="prose">
+    <p>Correlation measures co-movement of daily <em>returns</em>. Cointegration requires the <em>price</em> spread to be stationary. A pair can be highly correlated and still drift apart permanently. The strategy depends on cointegration, not correlation.</p>
+  </div>
+  <figure>
+    <h3>Engle-Granger p-value on the trailing 252 days, recomputed weekly</h3>
+    <p class="sub">Inverted axis: stronger evidence of cointegration plots higher. Shaded: p ≤ 0.05 (null of no cointegration rejected).</p>
+    <div class="chart-box" id="c-pval"></div>
+    <figcaption>H₀: no cointegration. One lag in the ADF regression; MacKinnon (2010) asymptotic p-values. Hover shows the AR(1) half-life of the window's spread.</figcaption>
+  </figure>
+  <div class="stats">
+    <div><b><span data-v="kopep.share_pass|pct1"></span></b><span>of weekly windows reject H₀ at 5%</span></div>
+    <div><b>5.0%</b><span>false-positive rate expected under H₀</span></div>
+    <div><b>p = <span data-v="kopep.full_pvalue|num2"></span></b><span>full sample 2007–2026: not cointegrated</span></div>
+    <div><b>ρ = <span data-v="kopep.return_corr|num2"></span></b><span>correlation of daily log returns</span></div>
+  </div>
+</section>
+
+<section class="chapter" id="cross">
+  <div class="prose chap-head">
+    <div class="eyebrow">Section 3 · Cross-section</div>
+    <h2><span data-v="meta.n_pairs|int"></span> within-sector pairs</h2>
+  </div>
+  <div class="prose">
+    <p>Universe: <span data-v="meta.n_stocks|int"></span> large-cap US stocks, 16 in each of five sectors (consumer staples, energy, financials, utilities, technology). Every stock is paired only with stocks in its own sector.</p>
+  </div>
+  <figure>
+    <h3>Share of pairs cointegrated at 5%: mean <span data-v="share_coint.avg|pct1"></span> vs 5.0% under H₀</h3>
+    <p class="sub">Weekly Engle-Granger tests on the trailing 252 days, 4-week moving average.</p>
+    <div class="chart-box" id="c-share"></div>
+    <figcaption>Spikes appear about 12 months after market crashes (2009, 2021). One common-factor shock dominates the estimation window, which produces spurious rejections across the cross-section.</figcaption>
+  </figure>
+  <figure>
+    <h3>Duration of cointegration regimes</h3>
+    <p class="sub">Consecutive weeks with p ≤ 0.05; a regime ends after more than 4 weeks above. Median <span data-v="spells.median_weeks|int"></span> weeks; <span data-v="spells.share_year|pct1"></span> persist 52 weeks or longer.</p>
+    <div class="bars" id="c-spells"></div>
+    <figcaption><span data-v="spells.n|int"></span> regimes across all pairs, 2008–2026.</figcaption>
+  </figure>
+</section>
+
+<section class="chapter" id="convergence">
+  <div class="prose chap-head">
+    <div class="eyebrow">Section 4 · Main result</div>
+    <h2>Convergence rates vs a random-walk null</h2>
+  </div>
+  <div class="prose">
+    <p><span data-v="outcomes.n_episodes|int"></span> divergence events: every time a pair's z-score crossed ±2. Each event is classified by what happened first, using the hedge frozen at entry: <strong>converged</strong> (z returned to 0), <strong>stopped out</strong> (|z| reached 4), or <strong>timed out</strong> (no convergence within 126 trading days). The last two together are a <strong>breakdown</strong>. For the null, 100 pairs of independent Gaussian random walks with matched daily volatility go through identical rules.</p>
+  </div>
+  <figure>
+    <h3>Outcome per 100 divergence events</h3>
+    <div class="legend"><span><i class="sq w-converged"></i>Converged (z → 0)</span><span><i class="sq w-stop"></i>Stopped out (|z| = 4)</span><span><i class="sq w-time"></i>Timed out (126 days)</span></div>
+    <div class="waffles" id="c-waffles"></div>
+    <figcaption>Each square is 1% of events. Real pairs converge at essentially the same rate as two series with no economic link.</figcaption>
+  </figure>
+  <figure>
+    <h3>Convergence probability given maximum adverse excursion</h3>
+    <p class="sub">Share of events that converged, conditional on how far |z| moved against the position after entry.</p>
+    <div class="bars" id="c-levels"></div>
+  </figure>
+</section>
+
+<section class="chapter" id="prediction">
+  <div class="prose chap-head">
+    <div class="eyebrow">Section 5 · Prediction</div>
+    <h2>Can breakdowns be predicted ex ante?</h2>
+  </div>
+  <div class="prose">
+    <p>12 features are measured on each event's signal date using only data available then: cointegration statistics, half-lives, hedge-ratio stability, correlation changes, spread volatility, divergence speed and market volatility. A logistic regression is fitted on <strong>2008–2016 (in-sample)</strong> and evaluated on <strong>2017–2026 (out-of-sample)</strong>. Combined model AUC: <span data-v="model.auc_train|num2"></span> in-sample, <span data-v="model.auc_test|num2"></span> out-of-sample.</p>
+  </div>
+  <figure>
+    <h3>Univariate AUC of each feature for predicting breakdown</h3>
+    <div class="legend"><span><i class="sq" style="background:var(--a)"></i>In-sample, 2008–2016</span><span><i class="sq" style="background:var(--b)"></i>Out-of-sample, 2017–2026</span></div>
+    <div class="chart-box" id="c-auc"></div>
+    <figcaption>AUC = P(feature value of a random breakdown > that of a random convergence). 0.5 means no skill. The strongest features keep the same AUC out-of-sample, which argues against overfitting.</figcaption>
+  </figure>
+  <div class="prose"><p>Out-of-sample trades, split at the risk cutoff (the in-sample median predicted probability, <span data-v="cutoff|num2"></span>):</p></div>
+  <div class="compare">
+    <div><div class="k">Below cutoff (traded)</div><div class="big"><span data-v="model.kept.ret|spct2"></span></div><p>mean net return per trade. Breakdown rate <span data-v="model.kept.breakdown|pct1"></span>, n = <span data-v="model.kept.n|int"></span>.</p></div>
+    <div class="risky"><div class="k">Above cutoff (filtered out)</div><div class="big"><span data-v="model.skipped.ret|spct2"></span></div><p>mean net return per trade. Breakdown rate <span data-v="model.skipped.breakdown|pct1"></span>, n = <span data-v="model.skipped.n|int"></span>.</p></div>
+  </div>
+  <div class="stats">
+    <div><b><span data-v="model.worst100_flagged|pct0"></span></b><span>of the 100 worst out-of-sample trades flagged ex ante</span></div>
+    <div><b><span data-v="model.slow_flagged|pct0"></span></b><span>recall on slow breakdowns (more than 10 days to stop)</span></div>
+    <div><b><span data-v="model.fast_flagged|pct0"></span></b><span>recall on fast breakdowns (10 days or fewer): mostly exogenous news shocks</span></div>
+    <div><b><span data-v="model.median_days_to_stop|int"></span> days</b><span>median holding period of stopped-out trades</span></div>
+  </div>
+</section>
+
+<section class="chapter" id="backtest">
+  <div class="prose chap-head">
+    <div class="eyebrow">Section 6 · Backtest</div>
+    <h2>Portfolio results, net of costs</h2>
+  </div>
+  <div class="prose">
+    <p>Four specifications across all <span data-v="meta.n_pairs|int"></span> pairs. Execution at the close of t+1 after a signal at t. Costs: 5 bps per side (commission and slippage) and 1% a year to borrow the short leg. $1 of gross exposure per trade, split long/short by the hedge ratio. Capital in 20 equal slots; new signals are skipped when all slots are full.</p>
+  </div>
+  <figure>
+    <div class="seg" role="tablist" aria-label="Backtest view">
+      <button role="tab" id="v-all" aria-selected="true">Strategies, 2008–2026</button>
+      <button role="tab" id="v-spy" aria-selected="false">vs SPY, out-of-sample</button>
+    </div>
+    <h3 id="eq-title"></h3>
+    <div class="legend" id="eq-legend"></div>
+    <div class="chart-box" id="c-equity"></div>
+    <figcaption id="eq-cap"></figcaption>
+  </figure>
+  <figure>
+    <h3>Out-of-sample performance, 2017–2026</h3>
+    <div class="scroll-x"><table id="t-stats"></table></div>
+    <figcaption>CAGR = compound annual growth rate. Sharpe ratio annualized from daily returns, risk-free rate 0. Max drawdown = largest peak-to-trough decline.</figcaption>
+  </figure>
+  <figure>
+    <h3>Breakdown filter: change in mean net return per trade, by year</h3>
+    <p class="sub">Strategy C minus strategy A, all candidate trades. Positive in 9 of 10 out-of-sample years.</p>
+    <div class="chart-box" id="c-years"></div>
+    <figcaption>The model and its cutoff were fitted on 2008–2016 events only.</figcaption>
+  </figure>
+  <p class="note prose">In-sample (2008–2016), the filtered portfolio underperformed the unfiltered one (Sharpe <span data-v="stats.C.train_sharpe|num2"></span> vs <span data-v="stats.A.train_sharpe|num2"></span>). Most of the gap comes from 2009, when high-risk crisis divergences converged strongly. The out-of-sample result is suggestive, not conclusive.</p>
+</section>
+
+<section class="chapter" id="snooping">
+  <div class="prose chap-head">
+    <div class="eyebrow">Section 7 · Robustness</div>
+    <h2>Data-snooping check</h2>
+  </div>
+  <div class="prose"><p>All 20 strategy variants tested are shown, not just the best one: different stop-losses, holding limits, single-feature filters and early-exit rules. If in-sample performance predicted out-of-sample performance, the points would lie along the dashed 45° line.</p></div>
+  <figure>
+    <h3>In-sample vs out-of-sample Sharpe ratio, 20 variants</h3>
+    <p class="sub">Pearson correlation across variants: <span data-v="tried_corr|num2"></span>. Hover a point for the variant.</p>
+    <div class="chart-box" id="c-scatter"></div>
+    <figcaption>Orange: breakdown-model variants, specified before the out-of-sample evaluation.</figcaption>
+  </figure>
+</section>
+
+<section class="chapter" id="lab">
+  <div class="prose chap-head">
+    <div class="eyebrow">Section 8 · Robustness lab</div>
+    <h2>Is the filter's edge real, or luck?</h2>
+  </div>
+  <div class="prose">
+    <p>Four stress tests on strategy C, the one specification that worked out-of-sample: a sweep over trading parameters, a coin-flip permutation test, a Monte Carlo bootstrap, and a cross-sectional view of where cointegration exists at all.</p>
+  </div>
+  <figure>
+    <div class="seg" role="tablist" aria-label="Surface view" id="surf-tabs">
+      <button role="tab" data-k="A" data-p="in">A · in-sample</button>
+      <button role="tab" data-k="A" data-p="out">A · out-of-sample</button>
+      <button role="tab" data-k="C" data-p="in">C · in-sample</button>
+      <button role="tab" data-k="C" data-p="out">C · out-of-sample</button>
+    </div>
+    <h3 id="surf-title"></h3>
+    <p class="sub">Sharpe ratio, net of costs, for every combination of entry threshold and stop-loss (<span data-v="lab.surface.A.n|int"></span> backtests per surface). Blue = profitable, coral = losing; white dot = the default (2, 4) used everywhere else. <span class="hint">Drag to rotate · scroll to zoom</span></p>
+    <div class="plot3d" id="c-surface"></div>
+    <div class="stats" id="surf-stats"></div>
+    <figcaption>A real edge looks like a broad blue plateau that survives the move from in-sample to out-of-sample. A fluke looks like an isolated spike, or a surface that reshapes itself between periods.</figcaption>
+  </figure>
+  <figure>
+    <h3>Coin-flip test: does betting on convergence beat random direction?</h3>
+    <p class="sub">Each strategy's actual 2017–2026 trades are kept (same pairs, same days, same costs); only the direction of each trade is set by a fair coin. 1,000 runs per strategy.</p>
+    <div class="coins" id="c-coins"></div>
+    <figcaption>p-value = share of coin-flip runs with a Sharpe at least as high as the real strategy. The coin-flip average is negative because costs are paid either way.</figcaption>
+  </figure>
+  <figure>
+    <h3>Monte Carlo: 1,000 alternative 2017–2026 histories for strategy C</h3>
+    <p class="sub">Block bootstrap: each path is stitched from random 21-day blocks of C's own daily returns, which preserves volatility clustering.</p>
+    <div class="legend"><span><i class="sq" style="background:var(--shade)"></i>5–95% of paths</span><span><i class="sq" style="background:var(--a);opacity:.35"></i>25–75%</span><span><i style="background:var(--a)"></i>median path</span><span><i style="background:var(--ink)"></i>C · actual</span><span><i style="background:var(--b)"></i>A · actual (unfiltered)</span></div>
+    <div class="chart-box" id="c-fan"></div>
+    <div class="stats">
+      <div><b>$<span data-v="lab.fan.median|num2"></span></b><span>median final value of $1</span></div>
+      <div><b>$<span data-v="lab.fan.p5|num2"></span> – $<span data-v="lab.fan.p95|num2"></span></b><span>5th to 95th percentile of final value</span></div>
+      <div><b><span data-v="lab.fan.p_below_1|pct0"></span></b><span>of paths end below $1</span></div>
+      <div><b><span data-v="lab.coin.runs.C.n|int"></span></b><span>trades held by strategy C out-of-sample</span></div>
+    </div>
+  </figure>
+  <figure>
+    <h3>Cointegration terrain: 600 pairs × 2008–2026</h3>
+    <p class="sub">A cell is raised only where the rolling 252-day Engle-Granger test rejects “no cointegration” at 5%; height = −log₁₀(p). Pairs are grouped by sector along the depth axis. Raised cells: <span data-v="lab.terrain.share|pct1"></span>. <span class="hint">Drag to rotate · hover for the pair</span></p>
+    <div class="plot3d tall" id="c-terrain"></div>
+    <figcaption>If within-sector stocks were stable cointegrated pairs, this would be a continuous plateau. Instead, cointegration appears in short, scattered bursts, with clusters about a year after market-wide shocks.</figcaption>
+  </figure>
+</section>
+
+<section class="chapter" id="cases">
+  <div class="prose chap-head">
+    <div class="eyebrow">Section 9 · Case studies</div>
+    <h2>Four breakdowns and the model's ex-ante risk</h2>
+  </div>
+  <div class="tabs" role="tablist" id="case-tabs" aria-label="Case studies"></div>
+  <figure>
+    <h3 id="case-title"></h3>
+    <div class="badges" id="case-badges"></div>
+    <p class="sub" id="case-story"></p>
+    <div class="legend" id="case-legend"></div>
+    <div class="chart-box" id="c-case"></div>
+    <figcaption>Adverse z: the z-score computed with the hedge frozen at entry, signed so that movement against the position is positive. Entry at 2, target 0, stop-loss 4. Shaded: holding period. Price moves from this project's Yahoo data; news context checked against contemporaneous reporting (sources in notebook 04).</figcaption>
+  </figure>
+</section>
+
+<section class="chapter" id="conclusions">
+  <div class="prose chap-head">
+    <div class="eyebrow">Section 10 · Conclusions</div>
+    <h2>Findings</h2>
+  </div>
+  <div class="prose">
+    <ul class="learned">
+      <li><strong>Correlation without cointegration.</strong> KO and PEP have 0.70 return correlation but fail the full-sample Engle-Granger test (p = 0.96).</li>
+      <li><strong>Cointegration is rare and short-lived.</strong> Rejection rates are barely above the 5% false-positive rate, and the median regime lasts 3 weeks.</li>
+      <li><strong>No convergence edge on average.</strong> Real pairs converge after a 2σ divergence at the same rate as independent random walks.</li>
+      <li><strong>Breakdowns are partly predictable.</strong> The combined model reaches AUC ≈ 0.60 out-of-sample and catches slow breakdowns far better than news-driven ones.</li>
+      <li><strong>Filtering helps, but not enough.</strong> The breakdown filter turned a negative out-of-sample Sharpe positive (0.38), still well below SPY (0.87).</li>
+      <li><strong>In-sample results did not predict out-of-sample results</strong> across 20 variants (ρ ≈ 0).</li>
+      <li><strong>The filtered strategy beats random direction.</strong> Only strategy C clears the coin-flip test (p = <span data-v="lab.coin.runs.C.p|num3"></span>), and its out-of-sample Sharpe is positive at <span data-v="lab.surface.C.pos_out|pct0"></span> of entry/stop settings, against <span data-v="lab.surface.A.pos_out|pct0"></span> for the unfiltered strategy.</li>
+    </ul>
+    <details>
+      <summary>Methodology and limitations</summary>
+      <ul>
+        <li>Data: Yahoo Finance daily adjusted closes, <span data-v="meta.start|text"></span> to <span data-v="meta.end|text"></span>. 80 stocks, 16 per sector, 5 sectors; within-sector pairs only.</li>
+        <li>Hedge ratio: rolling 252-day OLS of log prices. Entry |z| ≥ 2, exit z = 0, stop-loss |z| = 4, time stop 126 trading days; hedge frozen at entry.</li>
+        <li>Costs: 5 bps per side plus 1% a year borrow on the short leg. 20 equal capital slots; ties broken by largest |z|.</li>
+        <li>Breakdown model: logistic regression on 12 standardized, winsorized features; cutoff = in-sample median predicted probability.</li>
+        <li>Survivorship bias: only currently listed companies are included (BK and CTRA lacked data and were replaced), so breakdown rates are likely understated.</li>
+        <li>Single train/test split; no walk-forward re-estimation. Portfolio results take about 1 in 10 candidate trades and are noisy.</li>
+      </ul>
+    </details>
+  </div>
+</section>
+
+</main>
+<footer class="wrap"><div class="prose">Python: pandas, NumPy, statsmodels. Code, notebooks and data pipeline are in the project repository. Research project; not investment advice.</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script src="data.js"></script>
+<script src="data_lab.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.27.0/plotly.min.js"></script>
+<script>
+(() => {
+const D = window.SITE_DATA;
+D.lab = window.LAB_DATA || {};
+const P = d3.utcParse("%Y-%m-%d");
+const F = {
+  int: v => d3.format(",")(Math.round(v)), pct0: d3.format(".0%"), pct1: d3.format(".1%"),
+  num2: d3.format(".2f"), num3: d3.format(".3f"), spct2: v => (v > 0 ? "+" : v < 0 ? "−" : "") + d3.format(".2%")(Math.abs(v)),
+  grow: v => d3.format(".2f")(1 + v), text: v => v,
+};
+const get = path => path.split(".").reduce((o, k) => o?.[k], D);
+document.querySelectorAll("[data-v]").forEach(el => {
+  const [path, fmt] = el.dataset.v.split("|");
+  const v = get(path);
+  el.textContent = v == null ? "–" : F[fmt](v);
+});
+
+/* tooltip */
+const tip = document.getElementById("tip");
+function showTip(html, ev) {
+  tip.innerHTML = html; tip.hidden = false;
+  const r = tip.getBoundingClientRect(), pad = 14;
+  let x = ev.clientX + pad, y = ev.clientY + pad;
+  if (x + r.width > innerWidth - 8) x = ev.clientX - r.width - pad;
+  if (y + r.height > innerHeight - 8) y = ev.clientY - r.height - pad;
+  tip.style.left = Math.max(8, x) + "px"; tip.style.top = Math.max(8, y) + "px";
+}
+const hideTip = () => { tip.hidden = true; };
+const row = (color, name, val) => `<div class="row"><span>${color ? `<i style="background:${color}"></i>` : ""}${name}</span><span>${val}</span></div>`;
+
+/* responsive redraw */
+function register(el, draw) {
+  // one resize watcher per chart; switching views just swaps the draw function
+  el._draw = draw;
+  if (!el._ro) {
+    el._ro = new ResizeObserver(() => { const nw = el.clientWidth; if (nw && nw !== el._w) { el._w = nw; el._draw(); } });
+    el._ro.observe(el);
+  }
+  if (el.clientWidth) { el._w = el.clientWidth; draw(); }
+}
+
+function runs(dates, mask) {
+  const out = []; let s = null;
+  mask.forEach((m, i) => { if (m && s === null) s = i; if ((!m || i === mask.length - 1) && s !== null) { out.push([dates[s], dates[m ? i : i - 1]]); s = null; } });
+  return out;
+}
+
+/* generic time-series line chart */
+function lineChart(el, o) {
+  const dates = o.dates;
+  return register(el, () => {
+    const W = el.clientWidth, narrow = W < 560;
+    const H = o.height ? o.height(W) : Math.round(Math.min(380, Math.max(240, W * 0.44)));
+    const m = { t: 22, r: o.endLabels && !narrow ? 104 : 14, b: 26, l: o.left ?? 44 };
+    el.replaceChildren();
+    const svg = d3.select(el).append("svg").attr("class", "chart").attr("viewBox", [0, 0, W, H]).attr("role", "img").attr("aria-label", o.label);
+    const x = d3.scaleUtc().domain(d3.extent(dates)).range([m.l, W - m.r]);
+    const vals = o.series.flatMap(s => s.values).filter(v => v != null);
+    const y = (o.log ? d3.scaleLog() : d3.scaleLinear()).domain(o.yDomain || d3.extent(vals)).range(o.invert ? [m.t, H - m.b] : [H - m.b, m.t]);
+    if (!o.yDomain && !o.log) y.nice();
+    if (o.mask) runs(dates, o.mask).forEach(([a, b]) => svg.append("rect").attr("class", "shade").attr("x", x(a)).attr("width", Math.max(2, x(b) - x(a))).attr("y", m.t).attr("height", H - m.t - m.b));
+    (o.bands || []).forEach(b => { const y0 = y(b[0]), y1 = y(b[1]); svg.append("rect").attr("class", "band").attr("x", m.l).attr("width", W - m.l - m.r).attr("y", Math.min(y0, y1)).attr("height", Math.abs(y1 - y0)); });
+    const ticks = o.yTicks || y.ticks(narrow ? 4 : 6);
+    const g = svg.append("g").attr("class", "grid");
+    ticks.forEach(t => {
+      g.append("line").attr("x1", m.l).attr("x2", W - m.r).attr("y1", y(t)).attr("y2", y(t));
+      svg.append("text").attr("x", m.l - 8).attr("y", y(t)).attr("dy", "0.32em").attr("text-anchor", "end").text(o.yFmt ? o.yFmt(t) : t);
+    });
+    x.ticks(narrow ? 4 : 9).forEach(t => svg.append("text").attr("x", x(t)).attr("y", H - 6).attr("text-anchor", "middle").text(d3.utcFormat("%Y")(t)));
+    (o.refs || []).forEach(r => {
+      svg.append("line").attr("class", r.cls || "ref").attr("x1", m.l).attr("x2", W - m.r).attr("y1", y(r.v)).attr("y2", y(r.v));
+      if (r.label) svg.append("text").attr("class", "lbl").attr("x", m.l + 6).attr("y", y(r.v) + (r.below ? 14 : -6)).text(r.label);
+    });
+    (o.xRefs || []).forEach(r => {
+      svg.append("line").attr("class", "ref").attr("x1", x(r.d)).attr("x2", x(r.d)).attr("y1", m.t - 6).attr("y2", H - m.b);
+      svg.append("text").attr("class", "lbl").attr("x", x(r.d) + 6).attr("y", m.t + 6).text(r.label);
+    });
+    (o.texts || []).forEach(t => svg.append("text").attr("class", "lbl").attr("x", m.l + 6).attr("y", t.top ? m.t + 4 : H - m.b - 8).text(t.text));
+    const line = s => d3.line().defined(v => v != null).x((_, i) => x(dates[i])).y(v => y(v))(s.values);
+    o.series.forEach(s => svg.append("path").attr("d", line(s)).attr("fill", "none").style("stroke", s.color).attr("stroke-width", s.width || 2).attr("stroke-linejoin", "round"));
+    if (o.endLabels && !narrow) {
+      const items = o.series.map(s => { let i = s.values.length - 1; while (i > 0 && s.values[i] == null) i--; return { s, v: s.values[i], yy: y(s.values[i]) }; }).sort((a, b) => a.yy - b.yy);
+      for (let i = 1; i < items.length; i++) if (items[i].yy - items[i - 1].yy < 15) items[i].yy = items[i - 1].yy + 15;
+      items.forEach(it => svg.append("text").attr("class", "lbl-strong").attr("x", W - m.r + 8).attr("y", it.yy).attr("dy", "0.32em").style("fill", it.s.color).text(o.endLabels(it.s, it.v)));
+    }
+    const focus = svg.append("g").attr("class", "focus").style("display", "none");
+    focus.append("line").attr("y1", m.t).attr("y2", H - m.b);
+    const dots = o.series.map(s => focus.append("circle").attr("r", 4).style("fill", s.color).style("stroke", "var(--surface)").attr("stroke-width", 2));
+    const nums = dates.map(Number);
+    svg.append("rect").attr("class", "hit").attr("x", m.l).attr("y", m.t).attr("width", W - m.l - m.r).attr("height", H - m.t - m.b)
+      .on("pointermove pointerdown", ev => {
+        const i = d3.bisectCenter(nums, +x.invert(d3.pointer(ev)[0]));
+        const xd = x(dates[i]);
+        focus.style("display", null).select("line").attr("x1", xd).attr("x2", xd);
+        o.series.forEach((s, k) => { const v = s.values[i]; dots[k].attr("cx", xd).attr("cy", v == null ? -99 : y(v)).style("display", v == null ? "none" : null); });
+        showTip(`<div class="t">${d3.utcFormat(o.dateFmt || "%d %b %Y")(dates[i])}</div>` + o.series.map(s => row(s.color, s.name, s.values[i] == null ? "–" : o.tipFmt(s.values[i], s))).join("") + (o.tipExtra ? o.tipExtra(i) : ""), ev);
+      })
+      .on("pointerleave", () => { focus.style("display", "none"); hideTip(); });
+  });
+}
+
+const css = name => `var(${name})`;
+
+/* hero: KO vs PEP growth */
+const gd = D.kopep.growth.d.map(P);
+lineChart(document.getElementById("c-growth"), {
+  dates: gd, label: "Growth of one dollar in Coca-Cola and PepsiCo since 2007",
+  series: [{ name: "Coca-Cola (KO)", short: "KO", color: css("--a"), values: D.kopep.growth.KO, width: 2.4 },
+           { name: "PepsiCo (PEP)", short: "PEP", color: css("--b"), values: D.kopep.growth.PEP, width: 2.4 }],
+  yFmt: v => "$" + v, tipFmt: v => "$" + v.toFixed(2), endLabels: (s, v) => `${s.short} $${v.toFixed(2)}`,
+  height: W => Math.round(Math.min(340, Math.max(220, W * 0.36))),
+});
+
+/* chapter 1: z-score */
+const zd = D.kopep.z.d.map(P);
+lineChart(document.getElementById("c-z"), {
+  dates: zd, label: "PEP/KO spread z-score",
+  series: [{ name: "z-score", color: css("--a"), values: D.kopep.z.z, width: 1.4 }],
+  yDomain: [-5, 5], yTicks: [-4, -2, 0, 2, 4], yFmt: v => (v > 0 ? "+" : "") + v,
+  bands: [[2, 5], [-2, -5]],
+  refs: [{ v: 0, cls: "zero" }, { v: 4, cls: "ref-bad", label: "stop-loss (+4)" }, { v: -4, cls: "ref-bad", label: "stop-loss (−4)", below: true }],
+  texts: [{ text: "z ≥ +2: short PEP / long KO", top: true }, { text: "z ≤ −2: long PEP / short KO" }],
+  tipFmt: v => (v > 0 ? "+" : "") + v.toFixed(2) + (Math.abs(v) >= 2 ? "  (entry zone)" : ""),
+});
+
+/* chapter 2: p-value (inverted) */
+const pd_ = D.kopep.pval.d.map(P);
+lineChart(document.getElementById("c-pval"), {
+  dates: pd_, label: "Rolling cointegration test p-value for Pepsi and Coke",
+  series: [{ name: "p-value", color: css("--a"), values: D.kopep.pval.p, width: 1.6 }],
+  yDomain: [0, 1], invert: true, yTicks: [0, 0.05, 0.25, 0.5, 0.75, 1], yFmt: v => v === 0.05 ? "0.05" : v,
+  mask: D.kopep.pval.p.map(p => p != null && p <= 0.05),
+  refs: [{ v: 0.05, cls: "ref-bad", label: "p = 0.05", below: true }],
+  texts: [{ text: "↓ weaker evidence of cointegration" }],
+  tipFmt: v => v.toFixed(3) + (v <= 0.05 ? "  reject H₀" : "  fail to reject H₀"),
+  tipExtra: i => row(null, "Half-life", D.kopep.pval.hl[i] == null ? "–" : D.kopep.pval.hl[i] >= 999 ? "∞" : Math.round(D.kopep.pval.hl[i]) + " days"),
+});
+
+/* chapter 3: share passing */
+lineChart(document.getElementById("c-share"), {
+  dates: D.share_coint.d.map(P), label: "Share of pairs passing the cointegration test over time",
+  series: [{ name: "Share cointegrated (p ≤ 0.05)", color: css("--a"), values: D.share_coint.v, width: 1.8 }],
+  yDomain: [0, 0.3], yTicks: [0, 0.05, 0.1, 0.2, 0.3], yFmt: d3.format(".0%"),
+  refs: [{ v: 0.05, cls: "ref-bad", label: "5%: expected under H₀", below: true }],
+  tipFmt: v => d3.format(".1%")(v),
+});
+
+/* bar rows */
+function barRows(el, rows, max, fmt, color) {
+  el.replaceChildren(...rows.map(r => {
+    const d = document.createElement("div"); d.className = "bar-row";
+    d.innerHTML = `<span>${r.label}</span><div class="bar-track"><div class="bar-fill" style="width:${(r.v / max * 100).toFixed(1)}%;background:${color}"></div></div><span class="v">${fmt(r.v)}</span>`;
+    if (r.tip) { d.addEventListener("pointermove", ev => showTip(r.tip, ev)); d.addEventListener("pointerleave", hideTip); }
+    return d;
+  }));
+}
+barRows(document.getElementById("c-spells"), D.spells.labels.map((l, i) => ({ label: l, v: D.spells.share[i], tip: `${d3.format(".1%")(D.spells.share[i])} of regimes lasted ${l}` })), 0.36, d3.format(".0%"), css("--a"));
+barRows(document.getElementById("c-levels"), D.convergence_by_level.map(r => ({ label: `Max adverse |z| ≥ ${r.level.toFixed(1)}`, v: r.p, tip: `${d3.format(".1%")(r.p)} converged among events with max adverse |z| ≥ ${r.level.toFixed(1)}` })), 0.4, d3.format(".0%"), css("--good"));
+
+/* waffles */
+(() => {
+  const el = document.getElementById("c-waffles");
+  const groups = [["Real pairs, in-sample 2008–2016", D.outcomes.real_train], ["Real pairs, out-of-sample 2017–2026", D.outcomes.real_test], ["Independent random walks (null)", D.outcomes.random]];
+  el.replaceChildren(...groups.map(([name, g]) => {
+    const n = { converged: Math.round(g.converged * 100), stop: Math.round(g.stop * 100) };
+    n.time = 100 - n.converged - n.stop;
+    const div = document.createElement("div"); div.className = "waffle";
+    const cells = ["converged", "stop", "time"].flatMap(k => Array(n[k]).fill(`<span class="w-${k}"></span>`)).join("");
+    div.innerHTML = `<h4>${name}</h4><div class="big">${n.converged}<small> of 100 converged</small></div><div class="wgrid" role="img" aria-label="${name}: ${n.converged} converged, ${n.stop} stopped out, ${n.time} timed out">${cells}</div>`;
+    div.addEventListener("pointermove", ev => showTip(`<div class="t">${name}</div>` + row(css("--good"), "Converged", d3.format(".1%")(g.converged)) + row(css("--bad"), "Stopped out (|z| = 4)", d3.format(".1%")(g.stop)) + row(css("--amber"), "Timed out (126 days)", d3.format(".1%")(g.time)) + row(null, "Events", d3.format(",")(g.n)), ev));
+    div.addEventListener("pointerleave", hideTip);
+    return div;
+  }));
+})();
+
+/* AUC dot plot */
+register(document.getElementById("c-auc"), () => {
+  const el = document.getElementById("c-auc"); el.replaceChildren();
+  const W = el.clientWidth, rowH = 42, m = { t: 26, r: 18, b: 26, l: 18 };
+  const H = m.t + D.auc.length * rowH + m.b;
+  const svg = d3.select(el).append("svg").attr("class", "chart").attr("viewBox", [0, 0, W, H]).attr("role", "img").attr("aria-label", "Univariate AUC by feature");
+  const x = d3.scaleLinear().domain([0.44, 0.6]).range([m.l, W - m.r]);
+  [0.45, 0.5, 0.55, 0.6].forEach(t => {
+    svg.append("line").attr("class", t === 0.5 ? "ref" : "grid").style("stroke", t === 0.5 ? null : "var(--grid)").attr("x1", x(t)).attr("x2", x(t)).attr("y1", m.t - 6).attr("y2", H - m.b);
+    svg.append("text").attr("x", x(t)).attr("y", H - 6).attr("text-anchor", "middle").text(t.toFixed(2));
+  });
+  svg.append("text").attr("class", "lbl").attr("x", x(0.5) + 6).attr("y", m.t - 10).text("no skill (0.50)");
+  D.auc.forEach((a, i) => {
+    const y0 = m.t + i * rowH;
+    svg.append("text").attr("class", "lbl").attr("x", m.l).attr("y", y0 + 11).text(a.name);
+    const cy = y0 + 26;
+    svg.append("line").attr("x1", x(a.train)).attr("x2", x(a.test)).attr("y1", cy).attr("y2", cy).style("stroke", "var(--line)").attr("stroke-width", 3);
+    [["train", "--a", "2008–2016"], ["test", "--b", "2017–2026"]].forEach(([k, c, lab]) => svg.append("circle").attr("cx", x(a[k])).attr("cy", cy).attr("r", 6).style("fill", `var(${c})`).style("stroke", "var(--surface)").attr("stroke-width", 2));
+    svg.append("rect").attr("class", "hit").attr("x", 0).attr("y", y0).attr("width", W).attr("height", rowH)
+      .on("pointermove", ev => showTip(`<div class="t">${a.name}</div>` + row("var(--a)", "In-sample", a.train.toFixed(3)) + row("var(--b)", "Out-of-sample", a.test.toFixed(3)), ev))
+      .on("pointerleave", hideTip);
+  });
+});
+
+/* equity */
+(() => {
+  const el = document.getElementById("c-equity");
+  const names = D.strategy_names, colors = { A: "--a", B: "--b", C: "--c3", D: "--c4", SPY: "--ink-2" };
+  const all = D.equity.d.map(P);
+  const legend = keys => document.getElementById("eq-legend").innerHTML = keys.map(k => `<span><i style="background:var(${colors[k]})"></i>${names[k]}</span>`).join("");
+  function show(view) {
+    document.getElementById("v-all").setAttribute("aria-selected", view === "all");
+    document.getElementById("v-spy").setAttribute("aria-selected", view === "spy");
+    if (view === "all") {
+      const keys = ["A", "B", "C", "D"]; legend(keys);
+      document.getElementById("eq-title").textContent = "Cumulative growth of $1, net of costs";
+      document.getElementById("eq-cap").textContent = "Dashed line: start of the out-of-sample period. The breakdown filter was fitted only on data to its left.";
+      lineChart(el, { dates: all, label: "Growth of one dollar in four pairs trading strategies", left: 48,
+        series: keys.map(k => ({ name: names[k], color: `var(${colors[k]})`, values: D.equity[k], width: k === "C" ? 2.6 : 1.6 })),
+        yFmt: v => "$" + v.toFixed(2), tipFmt: v => "$" + v.toFixed(2), refs: [{ v: 1, cls: "zero" }],
+        xRefs: [{ d: P("2017-01-02"), label: "out-of-sample →" }], endLabels: (s, v) => "$" + v.toFixed(2) });
+    } else {
+      const i0 = all.findIndex(d => d >= P("2017-01-01")), keys = ["SPY", "A", "B", "C", "D"]; legend(keys);
+      document.getElementById("eq-title").textContent = "Out-of-sample 2017–2026: strategies vs SPY (log scale)";
+      document.getElementById("eq-cap").textContent = "Log scale; all series rebased to $1 at the start of 2017.";
+      lineChart(el, { dates: all.slice(i0), label: "Pairs strategies versus the S&P 500 since 2017", left: 48, log: true, yDomain: [0.75, 4.5], yTicks: [0.8, 1, 1.5, 2, 3, 4],
+        series: keys.map(k => { const s = D.equity[k].slice(i0); return { name: names[k], color: `var(${colors[k]})`, values: s.map(v => v / s[0]), width: k === "SPY" || k === "C" ? 2.6 : 1.4 }; }),
+        yFmt: v => "$" + v, tipFmt: v => "$" + v.toFixed(2), refs: [{ v: 1, cls: "zero" }], endLabels: (s, v) => "$" + v.toFixed(2) });
+    }
+  }
+  document.getElementById("v-all").onclick = () => show("all");
+  document.getElementById("v-spy").onclick = () => show("spy");
+  show("all");
+
+  const t = document.getElementById("t-stats");
+  const keys = ["SPY", "C", "D", "B", "A"];
+  t.innerHTML = `<thead><tr><th>Strategy</th><th>Growth of $1</th><th>CAGR</th><th>Sharpe</th><th>Max drawdown</th></tr></thead><tbody>` +
+    keys.map(k => { const s = D.stats[k]; return `<tr class="${k === "C" ? "best" : ""}"><td><span class="sw" style="background:var(${colors[k]})"></span>${names[k]}</td><td>$${(1 + s.test_total).toFixed(2)}</td><td>${F.spct2(s.test_annual).replace(/(\.\d)\d%/, "$1%")}</td><td>${s.test_sharpe.toFixed(2)}</td><td>${d3.format(".0%")(s.test_dd)}</td></tr>`; }).join("") + "</tbody>";
+})();
+
+/* filter gain by year */
+register(document.getElementById("c-years"), () => {
+  const el = document.getElementById("c-years"); el.replaceChildren();
+  const W = el.clientWidth, H = Math.round(Math.min(300, Math.max(220, W * 0.3))), m = { t: 24, r: 10, b: 26, l: 52 };
+  const rows = D.filter_by_year.map(d => ({ year: d.year, g: d.C - d.A, ...d }));
+  const svg = d3.select(el).append("svg").attr("class", "chart").attr("viewBox", [0, 0, W, H]).attr("role", "img").attr("aria-label", "Change in mean net return per trade from the breakdown filter, by year");
+  const x = d3.scaleBand().domain(rows.map(d => d.year)).range([m.l, W - m.r]).padding(0.25);
+  const ext = d3.max(rows, d => Math.abs(d.g));
+  const y = d3.scaleLinear().domain([-ext, ext]).nice().range([H - m.b, m.t]);
+  const x0 = x(2017) - x.step() * x.padding() / 2;
+  svg.append("rect").attr("class", "shade").attr("x", x0).attr("y", m.t).attr("width", W - m.r - x0).attr("height", H - m.t - m.b);
+  svg.append("text").attr("class", "lbl").attr("x", x0 + 6).attr("y", m.t - 8).text("out-of-sample");
+  svg.append("text").attr("class", "lbl").attr("x", m.l).attr("y", m.t - 8).text("in-sample");
+  y.ticks(5).forEach(t => { svg.append("line").style("stroke", t === 0 ? "var(--line)" : "var(--grid)").attr("x1", m.l).attr("x2", W - m.r).attr("y1", y(t)).attr("y2", y(t)); svg.append("text").attr("x", m.l - 8).attr("y", y(t)).attr("dy", "0.32em").attr("text-anchor", "end").text(F.spct2(t)); });
+  rows.forEach(d => {
+    svg.append("rect").attr("x", x(d.year)).attr("width", x.bandwidth()).attr("y", Math.min(y(0), y(d.g))).attr("height", Math.max(1, Math.abs(y(d.g) - y(0)))).attr("rx", 3).style("fill", d.g >= 0 ? "var(--good)" : "var(--bad)");
+    if (W > 600 || d.year % 2 === 0) svg.append("text").attr("x", x(d.year) + x.bandwidth() / 2).attr("y", H - 6).attr("text-anchor", "middle").text(W > 600 ? d.year : "’" + String(d.year).slice(2));
+    svg.append("rect").attr("class", "hit").attr("x", x(d.year) - 2).attr("width", x.bandwidth() + 4).attr("y", m.t).attr("height", H - m.t - m.b)
+      .on("pointermove", ev => showTip(`<div class="t">${d.year}</div>` + row(null, "A · unscreened", F.spct2(d.A)) + row(null, "C · filtered", F.spct2(d.C)) + row(d.g >= 0 ? "var(--good)" : "var(--bad)", "C − A", F.spct2(d.g)), ev))
+      .on("pointerleave", hideTip);
+  });
+});
+
+/* scatter */
+register(document.getElementById("c-scatter"), () => {
+  const el = document.getElementById("c-scatter"); el.replaceChildren();
+  const W = el.clientWidth, H = Math.round(Math.min(460, Math.max(300, W * 0.55))), m = { t: 18, r: 18, b: 44, l: 52 };
+  const svg = d3.select(el).append("svg").attr("class", "chart").attr("viewBox", [0, 0, W, H]).attr("role", "img").attr("aria-label", "Training versus test performance of 20 strategy versions");
+  const x = d3.scaleLinear().domain([-0.6, 0.45]).range([m.l, W - m.r]);
+  const y = d3.scaleLinear().domain([-0.55, 0.45]).range([H - m.b, m.t]);
+  [-0.4, -0.2, 0, 0.2, 0.4].forEach(t => {
+    svg.append("line").style("stroke", t === 0 ? "var(--line)" : "var(--grid)").attr("x1", x(t)).attr("x2", x(t)).attr("y1", m.t).attr("y2", H - m.b);
+    svg.append("line").style("stroke", t === 0 ? "var(--line)" : "var(--grid)").attr("x1", m.l).attr("x2", W - m.r).attr("y1", y(t)).attr("y2", y(t));
+    svg.append("text").attr("x", x(t)).attr("y", H - m.b + 16).attr("text-anchor", "middle").text(t);
+    svg.append("text").attr("x", m.l - 8).attr("y", y(t)).attr("dy", "0.32em").attr("text-anchor", "end").text(t);
+  });
+  svg.append("line").attr("class", "ref").attr("x1", x(-0.55)).attr("y1", y(-0.55)).attr("x2", x(0.45)).attr("y2", y(0.45));
+  svg.append("text").attr("class", "lbl").attr("x", W - m.r).attr("y", H - 6).attr("text-anchor", "end").text("In-sample Sharpe, 2008–2016 →");
+  svg.append("text").attr("class", "lbl").attr("x", m.l + 6).attr("y", m.t + 4).text("↑ Out-of-sample Sharpe, 2017–2026");
+  D.tried.forEach(d => {
+    const model = d.name.includes("breakdown model");
+    const label = d.name;
+    svg.append("circle").attr("cx", x(d.train)).attr("cy", y(d.test)).attr("r", model ? 8 : 6).style("fill", model ? "var(--b)" : "var(--a)").style("stroke", "var(--surface)").attr("stroke-width", 2);
+    if (model && W > 520) svg.append("text").attr("class", "lbl").attr("x", x(d.train) + 12).attr("y", y(d.test)).attr("dy", "0.32em").text(label);
+    svg.append("circle").attr("class", "hit").attr("cx", x(d.train)).attr("cy", y(d.test)).attr("r", 14)
+      .on("pointermove", ev => showTip(`<div class="t">${label}</div>` + row(null, "In-sample", d.train.toFixed(2)) + row(null, "Out-of-sample", d.test.toFixed(2)), ev))
+      .on("pointerleave", hideTip);
+  });
+});
+
+/* autopsies */
+const STORIES = {
+  "STT/MET": { title: "State Street (STT) / MetLife (MET)", when: "Dec 2008 – Jan 2009",
+    story: "Long STT / short MET at z = −2.1, during the financial crisis. The pair had passed the Engle-Granger test at entry (p ≈ 0.01). On 20 January 2009 STT reported a 71% profit drop and $6.3bn of unrealized portfolio losses; the stock fell 59% that session (MET −16%), an idiosyncratic shock. Adverse z peaked at 9.2.",
+    badges: [["", "Model: no score (insufficient history)"], ["", "EG p ≈ 0.01 at entry"]] },
+  "DVN/EQT": { title: "Devon Energy (DVN) / EQT", when: "Feb – Mar 2020",
+    story: "Long DVN / short EQT: an oil-weighted producer against a gas-weighted one. OPEC+ talks collapsed on 6 March 2020 and US crude fell about 26% on 9 March, its worst day since 1991. From entry to 9 March, DVN fell 50% while EQT rose 42%. Stopped out after 6 trading days.",
+    badges: [["missed", "Model: below cutoff (missed)"], ["", "EG p ≈ 0.32 at entry"]] },
+  "EQT/MUR": { title: "EQT / Murphy Oil (MUR)", when: "Mar 2022",
+    story: "Short EQT / long MUR shortly after Russia's invasion of Ukraine. Demand for non-Russian natural gas re-rated US gas producers: from 23 Feb to 30 Mar 2022 EQT rose 56% against 24% for MUR, and the spread widened through the stop-loss in 15 trading days.",
+    badges: [["missed", "Model: below cutoff (missed)"], ["", "EG p ≈ 0.006 at entry"]] },
+  "NVDA/HPQ": { title: "Nvidia (NVDA) / HP Inc. (HPQ)", when: "Apr – Jun 2023",
+    story: "Short NVDA / long HPQ at z = +2.05. After the close on 24 May 2023 NVDA guided next-quarter revenue to about $11bn against roughly $7bn expected, on data-center AI demand; the shares rose 24.4% the next session (HPQ +3%). A structural divergence in fundamentals rather than a transient dislocation.",
+    badges: [["caught", "Model: above cutoff (flagged)"], ["", "EG p ≈ 0.99 at entry"]] },
+};
+(() => {
+  const tabs = document.getElementById("case-tabs"), el = document.getElementById("c-case");
+  D.autopsies.forEach((c, i) => {
+    const s = STORIES[c.pair];
+    const b = document.createElement("button");
+    b.setAttribute("role", "tab"); b.id = "case-" + i;
+    b.innerHTML = `<b>${s.title}</b><span>${s.when} · ${F.spct2(c.ret).replace(/(\.\d)\d%/, "$1%")}</span>`;
+    b.onclick = () => show(i);
+    tabs.append(b);
+  });
+  function show(i) {
+    const c = D.autopsies[i], s = STORIES[c.pair];
+    [...tabs.children].forEach((b, k) => b.setAttribute("aria-selected", k === i));
+    document.getElementById("case-title").textContent = `${s.title}: ${F.spct2(c.ret).replace(/(\.\d)\d%/, "$1%")} net over ${c.days} trading days`;
+    document.getElementById("case-story").textContent = s.story;
+    const risk = c.risk_entry == null ? "n/a" : c.risk_entry.toFixed(2);
+    document.getElementById("case-badges").innerHTML = s.badges.map(([k, t]) => `<span class="badge ${k}">${t}</span>`).join("") + `<span class="badge">P(breakdown) at entry: ${risk} (cutoff ${D.cutoff.toFixed(2)})</span>`;
+    document.getElementById("case-legend").innerHTML = `<span><i style="background:var(--a)"></i>${c.y}</span><span><i style="background:var(--b)"></i>${c.x}</span><span><i style="background:var(--violet)"></i>Model P(breakdown)</span>`;
+    const dates = c.d.map(P), g = c.z.map(v => v == null ? null : -c.direction * v);
+
+    register(el, () => {
+      el.replaceChildren();
+      const W = el.clientWidth, m = { l: 48, r: 14 }, ph = [150, 120, 96], gap = 26, top = 18;
+      const H = top + ph[0] + ph[1] + ph[2] + gap * 2 + 26;
+      const svg = d3.select(el).append("svg").attr("class", "chart").attr("viewBox", [0, 0, W, H]).attr("role", "img").attr("aria-label", `${s.title}: prices, adverse z and model probability`);
+      const x = d3.scaleUtc().domain(d3.extent(dates)).range([m.l, W - m.r]);
+      const y0s = [top, top + ph[0] + gap, top + ph[0] + ph[1] + gap * 2];
+      const ext = d3.extent([...c.py, ...c.px]);
+      const ys = [d3.scaleLinear().domain(ext).nice().range([y0s[0] + ph[0], y0s[0]]),
+                  d3.scaleLinear().domain([Math.min(-0.5, d3.min(g)), Math.max(4.6, d3.max(g))]).range([y0s[1] + ph[1], y0s[1]]),
+                  d3.scaleLinear().domain([0, 1]).range([y0s[2] + ph[2], y0s[2]])];
+      const titles = ["Price, rebased to entry", "Adverse z (hedge frozen at entry)", "Model P(breakdown)"];
+      svg.append("rect").attr("class", "shade").attr("x", x(P(c.entry))).attr("width", x(P(c.exit)) - x(P(c.entry))).attr("y", top - 8).attr("height", H - top - 18);
+      ys.forEach((y, k) => {
+        svg.append("text").attr("class", "lbl-strong").attr("x", m.l).attr("y", y0s[k] - 6).text(titles[k]);
+        (k === 1 ? [0, 2, 4] : k === 2 ? [0, 0.5, 1] : y.ticks(3)).forEach(t => {
+          svg.append("line").style("stroke", "var(--grid)").attr("x1", m.l).attr("x2", W - m.r).attr("y1", y(t)).attr("y2", y(t));
+          svg.append("text").attr("x", m.l - 8).attr("y", y(t)).attr("dy", "0.32em").attr("text-anchor", "end").text(t);
+        });
+      });
+      const ln = (vals, y) => d3.line().defined(v => v != null).x((_, i) => x(dates[i])).y(v => y(v))(vals);
+      svg.append("path").attr("d", ln(c.py, ys[0])).attr("fill", "none").style("stroke", "var(--a)").attr("stroke-width", 2.2);
+      svg.append("path").attr("d", ln(c.px, ys[0])).attr("fill", "none").style("stroke", "var(--b)").attr("stroke-width", 2.2);
+      [[2, "ref", "entry (2)"], [4, "ref-bad", "stop-loss (4)"]].forEach(([v, cls, lab]) => { svg.append("line").attr("class", cls).attr("x1", m.l).attr("x2", W - m.r).attr("y1", ys[1](v)).attr("y2", ys[1](v)); svg.append("text").attr("class", "lbl").attr("x", W - m.r).attr("y", ys[1](v) - 5).attr("text-anchor", "end").text(lab); });
+      svg.append("text").attr("class", "lbl").attr("x", W - m.r).attr("y", ys[1](0) - 5).attr("text-anchor", "end").text("target (0)");
+      svg.append("path").attr("d", ln(g, ys[1])).attr("fill", "none").style("stroke", "var(--ink)").attr("stroke-width", 2);
+      if (c.risk.some(v => v != null)) {
+        svg.append("line").attr("class", "ref-bad").attr("x1", m.l).attr("x2", W - m.r).attr("y1", ys[2](D.cutoff)).attr("y2", ys[2](D.cutoff));
+        svg.append("text").attr("class", "lbl").attr("x", W - m.r).attr("y", ys[2](D.cutoff) - 5).attr("text-anchor", "end").text("risk cutoff");
+        svg.append("path").attr("d", ln(c.risk, ys[2])).attr("fill", "none").style("stroke", "var(--violet)").attr("stroke-width", 2);
+      } else svg.append("text").attr("class", "lbl").attr("x", m.l + 8).attr("y", y0s[2] + ph[2] / 2).text("No model score: the 2-year track-record feature is undefined before 2009.");
+      x.ticks(W < 560 ? 3 : 6).forEach(t => svg.append("text").attr("x", x(t)).attr("y", H - 6).attr("text-anchor", "middle").text(d3.utcFormat("%b %Y")(t)));
+      const focus = svg.append("line").style("stroke", "var(--ink-2)").attr("y1", top - 8).attr("y2", H - 22).style("display", "none");
+      const nums = dates.map(Number);
+      svg.append("rect").attr("class", "hit").attr("x", m.l).attr("y", top - 8).attr("width", W - m.l - m.r).attr("height", H - top - 18)
+        .on("pointermove pointerdown", ev => {
+          const i = d3.bisectCenter(nums, +x.invert(d3.pointer(ev)[0]));
+          focus.style("display", null).attr("x1", x(dates[i])).attr("x2", x(dates[i]));
+          showTip(`<div class="t">${d3.utcFormat("%d %b %Y")(dates[i])}</div>` + row("var(--a)", c.y, c.py[i]?.toFixed(2) ?? "–") + row("var(--b)", c.x, c.px[i]?.toFixed(2) ?? "–") + row("var(--ink)", "Adverse z", g[i]?.toFixed(2) ?? "–") + row("var(--violet)", "P(breakdown)", c.risk[i] == null ? "–" : c.risk[i].toFixed(2)), ev);
+        })
+        .on("pointerleave", () => { focus.style("display", "none"); hideTip(); });
+    });
+  }
+  show(3);
+})();
+
+/* ---------- Robustness lab ---------- */
+const L = D.lab, NAMES = D.strategy_names;
+const has3d = !!window.Plotly && !!L.surface;
+const plotCfg = { displayModeBar: false, responsive: true, scrollZoom: true };
+function themeColors() {
+  const cs = getComputedStyle(document.documentElement), v = n => cs.getPropertyValue(n).trim();
+  return { ink: v("--ink"), ink2: v("--ink-2"), muted: v("--muted"), grid: v("--grid"), line: v("--line"), bg: v("--bg"),
+           a: v("--a"), b: v("--b"), floor: v("--floor"), peak: v("--peak"), surface: v("--surface") };
+}
+function sceneAxis(c, title, extra = {}) {
+  return Object.assign({ title: { text: title, font: { size: 12, color: c.ink2 } }, color: c.muted, gridcolor: c.grid,
+    zerolinecolor: c.line, showbackground: false, tickfont: { size: 10, color: c.muted }, showspikes: false }, extra);
+}
+function baseLayout(c, scene, key) {
+  return { paper_bgcolor: "rgba(0,0,0,0)", margin: { l: 0, r: 0, t: 0, b: 0 }, uirevision: key,
+    font: { family: "IBM Plex Mono, ui-monospace, monospace", color: c.ink2 },
+    hoverlabel: { bgcolor: c.ink, bordercolor: c.ink, font: { color: c.bg, family: "IBM Plex Mono, monospace", size: 12 } }, scene };
+}
+function noPlot(el) { el.classList.add("plot-fallback"); el.textContent = "The 3D view needs WebGL and the Plotly library, which didn't load here."; }
+
+const surf = { k: "C", p: "out" };
+function drawSurface() {
+  if (!L.surface) return;
+  const el = document.getElementById("c-surface"), S = L.surface[surf.k], z = S[surf.p], c = themeColors();
+  document.querySelectorAll("#surf-tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.k === surf.k && b.dataset.p === surf.p));
+  document.getElementById("surf-title").textContent = `${NAMES[surf.k]}: ${surf.p === "in" ? "in-sample 2008–2016" : "out-of-sample 2017–2026"}`;
+  const def = z[S.entry.indexOf(2)][S.stop.indexOf(4)];
+  const pos = surf.p === "in" ? S.pos_in : S.pos_out, med = surf.p === "in" ? S.median_in : S.median_out;
+  document.getElementById("surf-stats").innerHTML =
+    `<div><b>${d3.format(".0%")(pos)}</b><span>of settings with a positive Sharpe</span></div>` +
+    `<div><b>${med >= 0 ? "+" : ""}${F.num2(med)}</b><span>median Sharpe across settings</span></div>` +
+    `<div><b>${def >= 0 ? "+" : ""}${F.num2(def)}</b><span>Sharpe at the default (2, 4)</span></div>` +
+    `<div><b>ρ = ${F.num2(S.corr)}</b><span>in- vs out-of-sample correlation across settings (${NAMES[surf.k].split(" ·")[0]})</span></div>`;
+  if (!has3d) return noPlot(el);
+  const lim = 0.65;
+  Plotly.react(el, [{
+    type: "surface", x: S.stop, y: S.entry, z, cmin: -lim, cmax: lim, showscale: false, opacity: 0.98,
+    colorscale: [[0, c.b], [0.5, c.line], [1, c.a]],
+    contours: { x: { show: true, color: c.surface, width: 1 }, y: { show: true, color: c.surface, width: 1 } },
+    lighting: { ambient: 0.8, diffuse: 0.55, specular: 0.12, roughness: 0.7 },
+    hovertemplate: "entry |z| %{y}<br>stop-loss |z| %{x}<br>Sharpe %{z:.2f}<extra></extra>",
+  }, {
+    type: "scatter3d", mode: "markers", x: [4], y: [2], z: [def],
+    marker: { size: 7, color: c.peak === "#eef5fe" ? "#ffffff" : c.ink, line: { color: c.surface, width: 2 } },
+    hovertemplate: "default (2, 4)<br>Sharpe %{z:.2f}<extra></extra>",
+  }], baseLayout(c, {
+    xaxis: sceneAxis(c, "stop-loss |z|"), yaxis: sceneAxis(c, "entry |z|"), zaxis: sceneAxis(c, "Sharpe", { range: [-lim, lim] }),
+    camera: { eye: { x: 1.6, y: -1.5, z: 0.8 } }, aspectmode: "manual", aspectratio: { x: 1, y: 1, z: 0.62 },
+  }, "surface"), plotCfg);
+}
+document.querySelectorAll("#surf-tabs button").forEach(b => b.onclick = () => { surf.k = b.dataset.k; surf.p = b.dataset.p; drawSurface(); });
+
+let terrainText = null;
+function drawTerrain() {
+  if (!L.terrain) return;
+  const el = document.getElementById("c-terrain"), T = L.terrain, c = themeColors();
+  if (!has3d) return noPlot(el);
+  terrainText = terrainText || T.pairs.map((p, i) => Array(T.d.length).fill(`${p} · ${T.sectors[i]}`));
+  const bounds = [0], names = [];
+  T.sectors.forEach((s, i) => { if (i && s !== T.sectors[i - 1]) bounds.push(i); });
+  bounds.push(T.sectors.length);
+  const mids = bounds.slice(0, -1).map((b, i) => { names.push(T.sectors[b]); return (b + bounds[i + 1]) / 2; });
+  Plotly.react(el, [{
+    type: "surface", x: T.d, y: d3.range(T.pairs.length), z: T.z, text: terrainText, cmin: 0, cmax: 4, showscale: false,
+    colorscale: [[0, c.floor], [0.32, c.floor], [0.33, c.a], [1, c.peak]],
+    lighting: { ambient: 0.85, diffuse: 0.5, specular: 0.08, roughness: 0.8 },
+    hovertemplate: "%{text}<br>%{x|%b %Y}<br>−log₁₀ p = %{z:.1f}<extra></extra>",
+  }], baseLayout(c, {
+    xaxis: sceneAxis(c, "", { type: "date" }), yaxis: sceneAxis(c, "", { tickvals: mids, ticktext: names }),
+    zaxis: sceneAxis(c, "−log₁₀ p", { range: [0, 4.2] }),
+    camera: { eye: { x: -1.25, y: -1.75, z: 1.1 } }, aspectmode: "manual", aspectratio: { x: 2.1, y: 1.45, z: 0.42 },
+  }, "terrain"), plotCfg);
+}
+drawSurface(); drawTerrain();
+const rerender3d = () => { drawSurface(); drawTerrain(); };
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", rerender3d);
+new MutationObserver(rerender3d).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+
+/* coin-flip small multiples */
+(() => {
+  const el = document.getElementById("c-coins");
+  if (!L.coin) return;
+  const keys = ["A", "B", "C", "D"], E = L.coin.edges;
+  const ymax = d3.max(keys, k => d3.max(L.coin.runs[k].counts));
+  el.replaceChildren(...keys.map(k => { const d = document.createElement("div"); d.innerHTML = `<h4>${NAMES[k]}</h4><div class="chart-box"></div>`; return d; }));
+  keys.forEach((k, idx) => {
+    const box = el.children[idx].querySelector(".chart-box"), R = L.coin.runs[k];
+    register(box, () => {
+      box.replaceChildren();
+      const W = box.clientWidth, H = 200, m = { t: 38, r: 8, b: 24, l: 8 };
+      const svg = d3.select(box).append("svg").attr("class", "chart").attr("viewBox", [0, 0, W, H]).attr("role", "img")
+        .attr("aria-label", `${NAMES[k]}: real Sharpe ${R.actual.toFixed(2)}, coin-flip p-value ${R.p.toFixed(3)}`);
+      const x = d3.scaleLinear().domain([E[0], E[E.length - 1]]).range([m.l, W - m.r]);
+      const y = d3.scaleLinear().domain([0, ymax]).range([H - m.b, m.t]);
+      R.counts.forEach((n, i) => n && svg.append("rect").attr("x", x(E[i]) + 0.5).attr("width", Math.max(1, x(E[i + 1]) - x(E[i]) - 1))
+        .attr("y", y(n)).attr("height", y(0) - y(n)).attr("rx", 1).style("fill", "var(--a)").style("opacity", 0.5));
+      svg.append("line").attr("x1", m.l).attr("x2", W - m.r).attr("y1", y(0)).attr("y2", y(0)).style("stroke", "var(--line)");
+      [-1, 0, 1].forEach(t => svg.append("text").attr("x", x(t)).attr("y", H - 6).attr("text-anchor", "middle").text(t));
+      const sig = R.p < 0.05, col = sig ? "var(--good)" : "var(--bad)", xa = x(R.actual), right = xa < W * 0.62;
+      svg.append("line").attr("x1", xa).attr("x2", xa).attr("y1", m.t - 6).attr("y2", y(0)).style("stroke", col).attr("stroke-width", 2.5);
+      svg.append("text").attr("class", "lbl-strong").attr("x", xa + (right ? 6 : -6)).attr("y", m.t - 22).attr("text-anchor", right ? "start" : "end")
+        .text(`real ${R.actual >= 0 ? "+" : ""}${R.actual.toFixed(2)}`);
+      svg.append("text").attr("class", "lbl").attr("x", xa + (right ? 6 : -6)).attr("y", m.t - 8).attr("text-anchor", right ? "start" : "end")
+        .style("fill", col).text(`p = ${R.p.toFixed(3)}${sig ? " · significant" : ""}`);
+      svg.append("rect").attr("class", "hit").attr("x", m.l).attr("y", m.t).attr("width", W - m.l - m.r).attr("height", H - m.t - m.b)
+        .on("pointermove", ev => {
+          const v = x.invert(d3.pointer(ev)[0]), i = Math.max(0, Math.min(R.counts.length - 1, d3.bisectRight(E, v) - 1));
+          showTip(`<div class="t">${NAMES[k]}</div>` + row("var(--a)", `Sharpe ${E[i].toFixed(2)} to ${E[i + 1].toFixed(2)}`, `${R.counts[i]} runs`) +
+            row(null, "Coin-flip mean", R.mean.toFixed(2)) + row(col, "Real strategy", R.actual.toFixed(2)) + row(null, "Trades", d3.format(",")(R.n)), ev);
+        })
+        .on("pointerleave", hideTip);
+    });
+  });
+})();
+
+/* Monte Carlo fan */
+(() => {
+  const el = document.getElementById("c-fan");
+  if (!L.fan) return;
+  const FN = L.fan, dates = FN.d.map(P), q = FN.q;
+  register(el, () => {
+    el.replaceChildren();
+    const W = el.clientWidth, narrow = W < 560, H = Math.round(Math.min(380, Math.max(250, W * 0.42)));
+    const m = { t: 16, r: narrow ? 14 : 64, b: 26, l: 48 };
+    const svg = d3.select(el).append("svg").attr("class", "chart").attr("viewBox", [0, 0, W, H]).attr("role", "img").attr("aria-label", "Bootstrap fan chart for strategy C");
+    const x = d3.scaleUtc().domain(d3.extent(dates)).range([m.l, W - m.r]);
+    const y = d3.scaleLinear().domain([Math.min(d3.min(q[0]), d3.min(FN.A)), d3.max(q[4])]).nice().range([H - m.b, m.t]);
+    y.ticks(narrow ? 4 : 6).forEach(t => {
+      svg.append("line").style("stroke", t === 1 ? "var(--line)" : "var(--grid)").attr("x1", m.l).attr("x2", W - m.r).attr("y1", y(t)).attr("y2", y(t));
+      svg.append("text").attr("x", m.l - 8).attr("y", y(t)).attr("dy", "0.32em").attr("text-anchor", "end").text("$" + t.toFixed(1));
+    });
+    x.ticks(narrow ? 4 : 9).forEach(t => svg.append("text").attr("x", x(t)).attr("y", H - 6).attr("text-anchor", "middle").text(d3.utcFormat("%Y")(t)));
+    const band = (lo, hi) => d3.area().x((_, i) => x(dates[i])).y0((_, i) => y(q[lo][i])).y1((_, i) => y(q[hi][i]))(dates);
+    svg.append("path").attr("d", band(0, 4)).style("fill", "var(--shade)");
+    svg.append("path").attr("d", band(1, 3)).style("fill", "var(--a)").style("opacity", 0.28);
+    const ln = vals => d3.line().x((_, i) => x(dates[i])).y(v => y(v))(vals);
+    svg.append("path").attr("d", ln(q[2])).attr("fill", "none").style("stroke", "var(--a)").attr("stroke-width", 1.5).attr("stroke-dasharray", "5 4");
+    svg.append("path").attr("d", ln(FN.A)).attr("fill", "none").style("stroke", "var(--b)").attr("stroke-width", 1.8);
+    svg.append("path").attr("d", ln(FN.C)).attr("fill", "none").style("stroke", "var(--ink)").attr("stroke-width", 2.2);
+    if (!narrow) [["C", FN.C, "var(--ink)"], ["A", FN.A, "var(--b)"]].forEach(([k, s, col]) =>
+      svg.append("text").attr("class", "lbl-strong").attr("x", W - m.r + 8).attr("y", y(s[s.length - 1])).attr("dy", "0.32em").style("fill", col).text(`${k} $${s[s.length - 1].toFixed(2)}`));
+    const focus = svg.append("line").style("stroke", "var(--ink-2)").attr("y1", m.t).attr("y2", H - m.b).style("display", "none");
+    const nums = dates.map(Number);
+    svg.append("rect").attr("class", "hit").attr("x", m.l).attr("y", m.t).attr("width", W - m.l - m.r).attr("height", H - m.t - m.b)
+      .on("pointermove pointerdown", ev => {
+        const i = d3.bisectCenter(nums, +x.invert(d3.pointer(ev)[0]));
+        focus.style("display", null).attr("x1", x(dates[i])).attr("x2", x(dates[i]));
+        showTip(`<div class="t">${d3.utcFormat("%d %b %Y")(dates[i])}</div>` + row("var(--ink)", "C · actual", "$" + FN.C[i].toFixed(2)) +
+          row("var(--b)", "A · actual", "$" + FN.A[i].toFixed(2)) + row("var(--a)", "Median path", "$" + q[2][i].toFixed(2)) +
+          row(null, "5–95% range", `$${q[0][i].toFixed(2)} – $${q[4][i].toFixed(2)}`), ev);
+      })
+      .on("pointerleave", () => { focus.style("display", "none"); hideTip(); });
+  });
+})();
+})();
+</script>
