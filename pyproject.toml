@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cointegration-breakdown"
+version = "1.0.0"
+description = "Detecting cointegration breakdown in equity pairs trading: a 600-pair study, 2007-2026."
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Kartik Gupta" }]
+requires-python = ">=3.12"
+dependencies = [
+    "numpy>=2.3",
+    "pandas>=2.3",
+    "scipy>=1.15",
+    "statsmodels>=0.15",
+    "matplotlib>=3.10",
+    "yfinance>=0.2.60",
+]
+
+[project.optional-dependencies]
+notebooks = ["jupyter>=1.1", "nbconvert>=7.16", "nbformat>=5.10"]
+dev = ["pytest>=8.3", "ruff>=0.12"]
+
+[tool.setuptools]
+packages = ["pairs"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["notebooks"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "NPY"]
+ignore = ["E731"]  # short local lambdas are used for readability in a few helpers
