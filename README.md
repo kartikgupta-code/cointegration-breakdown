@@ -158,10 +158,6 @@ make reproduce   # downloads prices on first run, executes notebooks 01-06 (~6 m
 
 Prices are cached in `data/raw/` on first download and the sample end date is pinned (19 October 2026), so repeated runs on the same snapshot are deterministic. Yahoo back-adjusts history when dividends are paid, so a fresh download can differ slightly from the snapshot used here. The interactive results page is `docs/index.html`; open it in a browser after `make reproduce`.
 
-## Acknowledgements
-
-Parts of the implementation and visualizations were developed with AI coding assistance (Anthropic's Claude).
-
 ## License
 
 MIT. Research code for educational purposes; not investment advice.
